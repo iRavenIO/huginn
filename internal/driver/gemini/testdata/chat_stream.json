@@ -1,0 +1,160 @@
+{
+ "door": "openai_chat",
+ "model": "gemini-test",
+ "url": "/v1beta/models/gemini-test:streamGenerateContent?alt=sse",
+ "request": {
+  "model": "n",
+  "stream": true,
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ]
+ },
+ "upstream": {
+  "contents": [
+   {
+    "role": "user",
+    "parts": [
+     {
+      "text": "Hello"
+     }
+    ]
+   }
+  ]
+ },
+ "events": [
+  {
+   "candidates": [
+    {
+     "content": {
+      "role": "model",
+      "parts": [
+       {
+        "text": "Hi"
+       }
+      ]
+     },
+     "index": 0
+    }
+   ],
+   "usageMetadata": {
+    "promptTokenCount": 5,
+    "candidatesTokenCount": 1,
+    "cachedContentTokenCount": 0,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 6
+   },
+   "modelVersion": "gemini-test",
+   "responseId": "r1"
+  },
+  {
+   "candidates": [
+    {
+     "content": {
+      "role": "model",
+      "parts": [
+       {
+        "functionCall": {
+         "name": "weather",
+         "args": {
+          "town": "Oslo"
+         }
+        }
+       }
+      ]
+     },
+     "index": 0,
+     "finishReason": "STOP"
+    }
+   ],
+   "usageMetadata": {
+    "promptTokenCount": 5,
+    "candidatesTokenCount": 7,
+    "cachedContentTokenCount": 0,
+    "thoughtsTokenCount": 3,
+    "totalTokenCount": 15
+   },
+   "modelVersion": "gemini-test",
+   "responseId": "r1"
+  }
+ ],
+ "want_events": [
+  {
+   "id": "r1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "gemini-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "role": "assistant",
+      "content": ""
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "r1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "gemini-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "content": "Hi"
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "r1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "gemini-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "tool_calls": [
+       {
+        "index": 0,
+        "id": "call_r1_0",
+        "type": "function",
+        "function": {
+         "name": "weather",
+         "arguments": "{\"town\":\"Oslo\"}"
+        }
+       }
+      ]
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "r1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "gemini-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {},
+     "finish_reason": "tool_calls"
+    }
+   ]
+  },
+  "[DONE]"
+ ],
+ "usage": {
+  "InputToken": 5,
+  "OutputToken": 7,
+  "ReasoningToken": 3
+ }
+}

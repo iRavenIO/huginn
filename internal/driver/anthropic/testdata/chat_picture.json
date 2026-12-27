@@ -1,0 +1,105 @@
+{
+ "door": "openai_chat",
+ "model": "claude-test",
+ "url": "/v1/messages",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "text",
+      "text": "What is this?"
+     },
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "data:image/png;base64,iVBORw0KGgo="
+      }
+     },
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "https://example.test/a.jpg"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "upstream": {
+  "model": "claude-test",
+  "max_tokens": 50,
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "text",
+      "text": "What is this?"
+     },
+     {
+      "type": "image",
+      "source": {
+       "type": "base64",
+       "media_type": "image/png",
+       "data": "iVBORw0KGgo="
+      }
+     },
+     {
+      "type": "image",
+      "source": {
+       "type": "url",
+       "url": "https://example.test/a.jpg"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "reply": {
+  "id": "msg_1",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-test",
+  "content": [
+   {
+    "type": "text",
+    "text": "A cat"
+   }
+  ],
+  "stop_reason": "max_tokens",
+  "stop_sequence": null,
+  "usage": {
+   "input_tokens": 100,
+   "output_tokens": 2
+  }
+ },
+ "want": {
+  "id": "msg_1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "claude-test",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "A cat"
+    },
+    "finish_reason": "length"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 100,
+   "completion_tokens": 2,
+   "total_tokens": 102
+  }
+ },
+ "usage": {
+  "InputToken": 100,
+  "OutputToken": 2
+ }
+}

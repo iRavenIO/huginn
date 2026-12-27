@@ -1,0 +1,118 @@
+{
+ "door": "openai_chat",
+ "model": "MiniMax-M4",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "messages": [
+   {
+    "role": "system",
+    "content": "Be short."
+   },
+   {
+    "role": "developer",
+    "content": [
+     {
+      "type": "text",
+      "text": "Be kind."
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ],
+  "max_completion_tokens": 50,
+  "temperature": 0.5,
+  "stop": "END"
+ },
+ "upstream": {
+  "model": "MiniMax-M4",
+  "messages": [
+   {
+    "role": "system",
+    "content": "Be short."
+   },
+   {
+    "role": "developer",
+    "content": [
+     {
+      "type": "text",
+      "text": "Be kind."
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ],
+  "max_completion_tokens": 50,
+  "temperature": 0.5,
+  "stop": "END"
+ },
+ "reply": {
+  "id": "m1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "MiniMax-M4",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Hi",
+     "reasoning_content": "hm"
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 14,
+   "completion_tokens": 20,
+   "total_tokens": 34,
+   "prompt_tokens_details": {
+    "cached_tokens": 4
+   }
+  },
+  "base_resp": {
+   "status_code": 0,
+   "status_msg": ""
+  }
+ },
+ "want": {
+  "id": "m1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "MiniMax-M4",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Hi",
+     "reasoning_content": "hm"
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 14,
+   "completion_tokens": 20,
+   "total_tokens": 34,
+   "prompt_tokens_details": {
+    "cached_tokens": 4
+   }
+  },
+  "base_resp": {
+   "status_code": 0,
+   "status_msg": ""
+  }
+ },
+ "usage": {
+  "InputToken": 10,
+  "CachedInputToken": 4,
+  "OutputToken": 20
+ }
+}

@@ -1,0 +1,212 @@
+{
+ "door": "anthropic_messages",
+ "model": "gpt-test",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "stream": true,
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ]
+ },
+ "upstream": {
+  "model": "gpt-test",
+  "max_completion_tokens": 50,
+  "stream": true,
+  "stream_options": {
+   "include_usage": true
+  },
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ]
+ },
+ "events": [
+  {
+   "id": "c9",
+   "object": "chat.completion.chunk",
+   "model": "gpt-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "role": "assistant",
+      "content": ""
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "object": "chat.completion.chunk",
+   "model": "gpt-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "content": "Hi"
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "object": "chat.completion.chunk",
+   "model": "gpt-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "tool_calls": [
+       {
+        "index": 0,
+        "id": "t1",
+        "type": "function",
+        "function": {
+         "name": "weather",
+         "arguments": ""
+        }
+       }
+      ]
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "object": "chat.completion.chunk",
+   "model": "gpt-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "tool_calls": [
+       {
+        "index": 0,
+        "function": {
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "object": "chat.completion.chunk",
+   "model": "gpt-test",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {},
+     "finish_reason": "tool_calls"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "choices": [],
+   "usage": {
+    "prompt_tokens": 8,
+    "completion_tokens": 6,
+    "total_tokens": 14,
+    "prompt_tokens_details": {
+     "cached_tokens": 2
+    }
+   }
+  },
+  "[DONE]"
+ ],
+ "want_events": [
+  {
+   "type": "message_start",
+   "message": {
+    "id": "c9",
+    "type": "message",
+    "role": "assistant",
+    "model": "gpt-test",
+    "content": [],
+    "stop_reason": null,
+    "stop_sequence": null,
+    "usage": {
+     "input_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  },
+  {
+   "type": "content_block_start",
+   "index": 0,
+   "content_block": {
+    "type": "text",
+    "text": ""
+   }
+  },
+  {
+   "type": "content_block_delta",
+   "index": 0,
+   "delta": {
+    "type": "text_delta",
+    "text": "Hi"
+   }
+  },
+  {
+   "type": "content_block_stop",
+   "index": 0
+  },
+  {
+   "type": "content_block_start",
+   "index": 1,
+   "content_block": {
+    "type": "tool_use",
+    "id": "t1",
+    "name": "weather",
+    "input": {}
+   }
+  },
+  {
+   "type": "content_block_delta",
+   "index": 1,
+   "delta": {
+    "type": "input_json_delta",
+    "partial_json": "{}"
+   }
+  },
+  {
+   "type": "content_block_stop",
+   "index": 1
+  },
+  {
+   "type": "message_delta",
+   "delta": {
+    "stop_reason": "tool_use",
+    "stop_sequence": null
+   },
+   "usage": {
+    "input_tokens": 6,
+    "cache_read_input_tokens": 2,
+    "cache_creation_input_tokens": 0,
+    "output_tokens": 6
+   }
+  },
+  {
+   "type": "message_stop"
+  }
+ ],
+ "usage": {
+  "InputToken": 6,
+  "CachedInputToken": 2,
+  "OutputToken": 6
+ }
+}

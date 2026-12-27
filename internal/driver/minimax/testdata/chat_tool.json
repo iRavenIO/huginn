@@ -1,0 +1,180 @@
+{
+ "door": "openai_chat",
+ "model": "MiniMax-M4",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "weather",
+     "description": "Weather of a town",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "town": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "tool_choice": "required",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Weather in Oslo?"
+   },
+   {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+     {
+      "id": "c1",
+      "type": "function",
+      "function": {
+       "name": "weather",
+       "arguments": "{\"town\":\"Oslo\"}"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "tool_call_id": "c1",
+    "content": "cold"
+   }
+  ]
+ },
+ "upstream": {
+  "model": "MiniMax-M4",
+  "max_tokens": 50,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "weather",
+     "description": "Weather of a town",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "town": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "tool_choice": "required",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Weather in Oslo?"
+   },
+   {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+     {
+      "id": "c1",
+      "type": "function",
+      "function": {
+       "name": "weather",
+       "arguments": "{\"town\":\"Oslo\"}"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "tool_call_id": "c1",
+    "content": "cold"
+   }
+  ]
+ },
+ "reply": {
+  "id": "m1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "MiniMax-M4",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "t2",
+       "type": "function",
+       "function": {
+        "name": "weather",
+        "arguments": "{}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 30,
+   "completion_tokens": 9,
+   "total_tokens": 39,
+   "completion_tokens_details": {
+    "reasoning_tokens": 3
+   }
+  },
+  "base_resp": {
+   "status_code": 0,
+   "status_msg": ""
+  }
+ },
+ "want": {
+  "id": "m1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "MiniMax-M4",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "t2",
+       "type": "function",
+       "function": {
+        "name": "weather",
+        "arguments": "{}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 30,
+   "completion_tokens": 9,
+   "total_tokens": 39,
+   "completion_tokens_details": {
+    "reasoning_tokens": 3
+   }
+  },
+  "base_resp": {
+   "status_code": 0,
+   "status_msg": ""
+  }
+ },
+ "usage": {
+  "InputToken": 30,
+  "OutputToken": 6,
+  "ReasoningToken": 3
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "door": "anthropic_messages",
+ "model": "gpt-test",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "system": [
+   {
+    "type": "text",
+    "text": "Be short."
+   }
+  ],
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ],
+  "temperature": 0.5,
+  "stop_sequences": [
+   "END"
+  ],
+  "metadata": {
+   "user_id": "u1"
+  }
+ },
+ "upstream": {
+  "model": "gpt-test",
+  "max_completion_tokens": 50,
+  "messages": [
+   {
+    "role": "system",
+    "content": [
+     {
+      "type": "text",
+      "text": "Be short."
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ],
+  "temperature": 0.5,
+  "stop": [
+   "END"
+  ],
+  "user": "u1"
+ },
+ "reply": {
+  "id": "c9",
+  "object": "chat.completion",
+  "model": "gpt-test",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Hi"
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 14,
+   "completion_tokens": 20,
+   "total_tokens": 34,
+   "prompt_tokens_details": {
+    "cached_tokens": 4
+   }
+  }
+ },
+ "want": {
+  "id": "c9",
+  "type": "message",
+  "role": "assistant",
+  "model": "gpt-test",
+  "content": [
+   {
+    "type": "text",
+    "text": "Hi"
+   }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+   "input_tokens": 10,
+   "cache_read_input_tokens": 4,
+   "cache_creation_input_tokens": 0,
+   "output_tokens": 20
+  }
+ },
+ "usage": {
+  "InputToken": 10,
+  "CachedInputToken": 4,
+  "OutputToken": 20
+ }
+}

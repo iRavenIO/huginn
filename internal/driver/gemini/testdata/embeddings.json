@@ -1,0 +1,91 @@
+{
+ "door": "embeddings",
+ "model": "gemini-embedding-2",
+ "url": "/v1beta/models/gemini-embedding-2:batchEmbedContents",
+ "request": {
+  "model": "n",
+  "input": [
+   "one",
+   "two"
+  ],
+  "dimensions": 2
+ },
+ "upstream": {
+  "requests": [
+   {
+    "model": "models/gemini-embedding-2",
+    "content": {
+     "parts": [
+      {
+       "text": "one"
+      }
+     ]
+    },
+    "embedContentConfig": {
+     "outputDimensionality": 2
+    }
+   },
+   {
+    "model": "models/gemini-embedding-2",
+    "content": {
+     "parts": [
+      {
+       "text": "two"
+      }
+     ]
+    },
+    "embedContentConfig": {
+     "outputDimensionality": 2
+    }
+   }
+  ]
+ },
+ "reply": {
+  "embeddings": [
+   {
+    "values": [
+     0.5,
+     1
+    ]
+   },
+   {
+    "values": [
+     2,
+     3
+    ]
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6
+  }
+ },
+ "want": {
+  "object": "list",
+  "model": "gemini-embedding-2",
+  "data": [
+   {
+    "object": "embedding",
+    "index": 0,
+    "embedding": [
+     0.5,
+     1
+    ]
+   },
+   {
+    "object": "embedding",
+    "index": 1,
+    "embedding": [
+     2,
+     3
+    ]
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 6,
+   "total_tokens": 6
+  }
+ },
+ "usage": {
+  "InputToken": 6
+ }
+}

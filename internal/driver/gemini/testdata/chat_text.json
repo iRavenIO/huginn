@@ -1,0 +1,122 @@
+{
+ "door": "openai_chat",
+ "model": "gemini-test",
+ "url": "/v1beta/models/gemini-test:generateContent",
+ "request": {
+  "model": "n",
+  "messages": [
+   {
+    "role": "system",
+    "content": "Be short."
+   },
+   {
+    "role": "developer",
+    "content": [
+     {
+      "type": "text",
+      "text": "Be kind."
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ],
+  "max_completion_tokens": 50,
+  "temperature": 0.5,
+  "stop": "END"
+ },
+ "upstream": {
+  "systemInstruction": {
+   "parts": [
+    {
+     "text": "Be short."
+    },
+    {
+     "text": "Be kind."
+    }
+   ]
+  },
+  "contents": [
+   {
+    "role": "user",
+    "parts": [
+     {
+      "text": "Hello"
+     }
+    ]
+   }
+  ],
+  "generationConfig": {
+   "maxOutputTokens": 50,
+   "temperature": 0.5,
+   "stopSequences": [
+    "END"
+   ]
+  }
+ },
+ "reply": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "text": "thinking",
+       "thought": true
+      },
+      {
+       "text": "Hi",
+       "thoughtSignature": "c2ln"
+      }
+     ]
+    },
+    "index": 0,
+    "finishReason": "STOP"
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14,
+   "candidatesTokenCount": 15,
+   "cachedContentTokenCount": 4,
+   "thoughtsTokenCount": 5,
+   "totalTokenCount": 34
+  },
+  "modelVersion": "gemini-test",
+  "responseId": "r1"
+ },
+ "want": {
+  "id": "r1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "gemini-test",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Hi"
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 14,
+   "completion_tokens": 20,
+   "total_tokens": 34,
+   "prompt_tokens_details": {
+    "cached_tokens": 4
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 5
+   }
+  }
+ },
+ "usage": {
+  "InputToken": 10,
+  "CachedInputToken": 4,
+  "OutputToken": 15,
+  "ReasoningToken": 5
+ }
+}

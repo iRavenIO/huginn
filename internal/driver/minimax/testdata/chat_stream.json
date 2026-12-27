@@ -1,0 +1,105 @@
+{
+ "door": "openai_chat",
+ "model": "MiniMax-M4",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "stream": true,
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ]
+ },
+ "upstream": {
+  "model": "MiniMax-M4",
+  "stream": true,
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hello"
+   }
+  ],
+  "stream_options": {
+   "include_usage": true
+  }
+ },
+ "events": [
+  {
+   "id": "m1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "MiniMax-M4",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "role": "assistant",
+      "content": "Hi"
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "MiniMax-M4",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {},
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "object": "chat.completion.chunk",
+   "model": "MiniMax-M4",
+   "choices": [],
+   "usage": {
+    "prompt_tokens": 8,
+    "completion_tokens": 2,
+    "total_tokens": 10
+   }
+  }
+ ],
+ "want_events": [
+  {
+   "id": "m1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "MiniMax-M4",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {
+      "role": "assistant",
+      "content": "Hi"
+     },
+     "finish_reason": null
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "object": "chat.completion.chunk",
+   "created": 0,
+   "model": "MiniMax-M4",
+   "choices": [
+    {
+     "index": 0,
+     "delta": {},
+     "finish_reason": "stop"
+    }
+   ]
+  }
+ ],
+ "usage": {
+  "InputToken": 8,
+  "OutputToken": 2
+ }
+}

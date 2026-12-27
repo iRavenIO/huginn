@@ -1,0 +1,113 @@
+{
+ "door": "openai_chat",
+ "model": "MiniMax-M4",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "text",
+      "text": "What is this?"
+     },
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "data:image/png;base64,iVBORw0KGgo="
+      }
+     },
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "https://example.test/a.jpg"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "upstream": {
+  "model": "MiniMax-M4",
+  "max_tokens": 50,
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "text",
+      "text": "What is this?"
+     },
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "data:image/png;base64,iVBORw0KGgo="
+      }
+     },
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "https://example.test/a.jpg"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "reply": {
+  "id": "m1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "MiniMax-M4",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "A cat"
+    },
+    "finish_reason": "length"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 100,
+   "completion_tokens": 2,
+   "total_tokens": 102
+  },
+  "base_resp": {
+   "status_code": 0,
+   "status_msg": ""
+  }
+ },
+ "want": {
+  "id": "m1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "MiniMax-M4",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "A cat"
+    },
+    "finish_reason": "length"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 100,
+   "completion_tokens": 2,
+   "total_tokens": 102
+  },
+  "base_resp": {
+   "status_code": 0,
+   "status_msg": ""
+  }
+ },
+ "usage": {
+  "InputToken": 100,
+  "OutputToken": 2
+ }
+}

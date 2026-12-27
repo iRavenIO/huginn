@@ -1,0 +1,200 @@
+{
+ "door": "anthropic_messages",
+ "model": "gpt-test",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "tools": [
+   {
+    "name": "weather",
+    "description": "Weather of a town",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "town": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  ],
+  "tool_choice": {
+   "type": "tool",
+   "name": "weather",
+   "disable_parallel_tool_use": true
+  },
+  "messages": [
+   {
+    "role": "user",
+    "content": "Oslo?"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "Looking."
+     },
+     {
+      "type": "tool_use",
+      "id": "c1",
+      "name": "weather",
+      "input": {
+       "town": "Oslo"
+      }
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "tool_result",
+      "tool_use_id": "c1",
+      "content": [
+       {
+        "type": "text",
+        "text": "cold"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": "And Rome?"
+     }
+    ]
+   }
+  ]
+ },
+ "upstream": {
+  "model": "gpt-test",
+  "max_completion_tokens": 50,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "weather",
+     "description": "Weather of a town",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "town": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "tool_choice": {
+   "type": "function",
+   "function": {
+    "name": "weather"
+   }
+  },
+  "parallel_tool_calls": false,
+  "messages": [
+   {
+    "role": "user",
+    "content": "Oslo?"
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "Looking."
+     }
+    ],
+    "tool_calls": [
+     {
+      "id": "c1",
+      "type": "function",
+      "function": {
+       "name": "weather",
+       "arguments": "{\"town\":\"Oslo\"}"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "tool_call_id": "c1",
+    "content": [
+     {
+      "type": "text",
+      "text": "cold"
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "text",
+      "text": "And Rome?"
+     }
+    ]
+   }
+  ]
+ },
+ "reply": {
+  "id": "c9",
+  "object": "chat.completion",
+  "model": "gpt-test",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "tool_calls": [
+      {
+       "id": "t2",
+       "type": "function",
+       "function": {
+        "name": "weather",
+        "arguments": "{\"town\":\"Rome\"}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 30,
+   "completion_tokens": 9,
+   "total_tokens": 39
+  }
+ },
+ "want": {
+  "id": "c9",
+  "type": "message",
+  "role": "assistant",
+  "model": "gpt-test",
+  "content": [
+   {
+    "type": "tool_use",
+    "id": "t2",
+    "name": "weather",
+    "input": {
+     "town": "Rome"
+    }
+   }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+   "input_tokens": 30,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "output_tokens": 9
+  }
+ },
+ "usage": {
+  "InputToken": 30,
+  "OutputToken": 9
+ }
+}

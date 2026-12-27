@@ -1,0 +1,26 @@
+.PHONY: build check test itest openapi
+
+VERSION ?= 0.0.0
+
+build:
+	go build ./...
+	go build -ldflags "-X github.com/iRavenIO/odin/pkg/version.Release=$(VERSION)" -o bin/huginn ./cmd/huginn
+
+check:
+	@if [ -n "$(TAG)" ]; then scripts/check-release.sh "$(TAG)"; fi
+	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "not formatted:"; echo "$$out"; exit 1; fi
+	go vet ./...
+	go vet -tags=integration ./...
+	staticcheck ./...
+	staticcheck -tags=integration ./...
+
+test:
+	go test ./...
+
+# itest needs the development stack of odin and the repository saga, both beside this one: TestPast_RealSaga
+# builds the committed Saga, and fails when it is not there or when the stack holds tables of Saga already.
+itest:
+	go test -timeout 60m -tags=integration ./...
+
+openapi:
+	go test -run OpenAPI ./...

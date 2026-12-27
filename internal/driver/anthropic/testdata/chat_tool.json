@@ -1,0 +1,164 @@
+{
+ "door": "openai_chat",
+ "model": "claude-test",
+ "url": "/v1/messages",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "weather",
+     "description": "Weather of a town",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "town": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "tool_choice": "required",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Weather in Oslo?"
+   },
+   {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+     {
+      "id": "c1",
+      "type": "function",
+      "function": {
+       "name": "weather",
+       "arguments": "{\"town\":\"Oslo\"}"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "tool_call_id": "c1",
+    "content": "cold"
+   }
+  ]
+ },
+ "upstream": {
+  "model": "claude-test",
+  "max_tokens": 50,
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "text",
+      "text": "Weather in Oslo?"
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "c1",
+      "name": "weather",
+      "input": {
+       "town": "Oslo"
+      }
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "tool_result",
+      "tool_use_id": "c1",
+      "content": "cold"
+     }
+    ]
+   }
+  ],
+  "tools": [
+   {
+    "name": "weather",
+    "description": "Weather of a town",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "town": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  ],
+  "tool_choice": {
+   "type": "any"
+  }
+ },
+ "reply": {
+  "id": "msg_1",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-test",
+  "content": [
+   {
+    "type": "tool_use",
+    "id": "t2",
+    "name": "weather",
+    "input": {
+     "town": "Rome"
+    }
+   }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+   "input_tokens": 30,
+   "output_tokens": 9
+  }
+ },
+ "want": {
+  "id": "msg_1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "claude-test",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "tool_calls": [
+      {
+       "id": "t2",
+       "type": "function",
+       "function": {
+        "name": "weather",
+        "arguments": "{\"town\":\"Rome\"}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 30,
+   "completion_tokens": 9,
+   "total_tokens": 39
+  }
+ },
+ "usage": {
+  "InputToken": 30,
+  "OutputToken": 9
+ }
+}

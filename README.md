@@ -1,0 +1,145 @@
+# Huginn
+
+The model side of Odin: the gateway, the catalogue of providers and models, the meter and the jobs. An application calls one address with an API key or a user's token. Huginn picks a model and a provider, holds the cost against spending ceilings, sends the call and records what it used. It is for the people who run an installation and for the programs that call models through it.
+
+Huginn is one part of Odin, a platform for one tenant that gives an application sign-in, a model gateway, traces, and each user's own encrypted data. What Odin does and how to install it is on [odin.iraven.io](https://odin.iraven.io).
+
+## What it needs
+
+- Go 1.27 to build.
+- To run: rqlite (not for the gateway), the cache, the queue (NATS), a key service, an installation made by Odin, and for usage a trace store (ClickHouse).
+- For the integration tests: the development stack of [`odin`](https://github.com/iRavenIO/odin), and the repository [`saga`](https://github.com/iRavenIO/saga), both beside this one.
+
+## Build
+
+```sh
+make build        # go build ./..., then bin/huginn
+go run ./cmd/huginn version
+```
+
+The `Dockerfile` makes the container: one program, no shell, the user 65532, a read-only file system without a volume. Its first lines show the command. `image_test.go` checks the file and that the program needs nothing of a system.
+
+## Run
+
+One program, one argument: `huginn gateway|catalog|meter|jobs|migrate|version`.
+
+| Boot setting | Meaning |
+|---|---|
+| `ODIN_NAME` | required: the name of the installation in the stores it shares, 1 to 16 lower-case letters and digits, beginning with a letter. It never changes; `dev` is for a development stack only |
+| `ODIN_BASE_URL`, `ODIN_TENANT_ID` | required |
+| `ODIN_HUGINN_DB_URL` | rqlite; not needed by the gateway |
+| `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL` | required |
+| `ODIN_KEYSERVICE_TOKEN_FILE` or `ODIN_KEYSERVICE_ROLE` | one of the two |
+| `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR` | default `:8080` and `:8081` |
+| `ODIN_TRUSTED_PROXIES` | default 1 |
+| `ODIN_LOG_LEVEL` | `debug` for more |
+
+The object store (`odin.resource.object_store`, set in the console) must have an address that the callers reach: files are uploaded to it and fetched from it directly. With an address of the inside only, uploads fail.
+
+Run `huginn migrate` before the services. Settings that an admin changes while it runs are declared in `settings.go`. The routes are in `openapi.yaml`.
+
+`meter` is not ready (`/readyz`) while its trace store answers and lacks tables; it makes them itself meanwhile. A store that is not set up or does not answer changes nothing.
+
+An installation without Saga (the list `products` of the published entry `odin:install`) sends no trace, and the tries on past calls answer `404`. Usage is recorded as before.
+
+## Limits and alerts
+
+A call is counted against the limits of the installation, its user and its key (`429 rate_limited` with `Retry-After`), and each request against the provider's own limits. Every count is in the cache. When the cache does not answer, a call is refused with `503 meter_unavailable`: nothing runs uncounted. If it stops answering while a call runs, the call's place among those in flight ends by itself after 2 minutes, the tokens of its answer are not added to that minute (a provider keeps the estimate), and its cost waits in memory to be settled.
+
+An admin can raise a ceiling until a time (`POST /huginn/v1/ceilings/{id}/raise`, at most 31 days; `DELETE` ends it), and `GET /huginn/v1/ceilings/{id}/spending` says who filled its present window.
+
+Ceilings raise `huginn.ceiling.warn` and `huginn.ceiling.reached`, and a route without a price `huginn.price.missing`, each with the id of the thing.
+
+## A key that acts for a user
+
+An installation key with the scope `act_for_user` names a user in the header `odin-user`. The call is then bound to that user: the ceilings of the user and of their groups apply, the key sees the names the user sees, and rules see the user's role, groups and attributes. The role gives the key no permission. Heimdall publishes a record of each active user; without one the call is refused with `403 forbidden`. A key that names no user sees every name.
+
+## Refused calls
+
+A rule holds however a model is asked for: by its slug it is judged for every name that holds the model, and a user's own key has the role, groups and attributes of its user for the rules alone.
+
+A call that a rule, a guard, a ceiling, a limit or the lack of a model refuses is recorded and traced, without its question. Floods are counted as one record a minute for each key, name and code (`stands_for`). `GET /huginn/v1/usage` gives `refused` next to `calls`.
+
+## Another application
+
+An application that signed a user in calls the gateway with that user's token when it was granted `huginn.call` (the admin puts the scope in the application's client, and the user agrees on the consent page). The call is counted for the user, under the ceilings of the user and of their groups, and recorded with the application's client id. Besides the gateway it reaches `usage/me`, with the user's own amounts, and no route of the panel.
+
+## Scripts of other origins
+
+The gateway opens these routes to the origins that the clients of the installation list: `POST /huginn/v1/chat/completions`, `POST /huginn/v1/responses`, `POST /huginn/v1/embeddings`, `POST /huginn/v1/messages`, `POST /huginn/p/{driver}/{path...}` and `GET /huginn/v1/models`. No other route is open.
+
+Before you list an origin: the page's script must use the signed-in user's token. A key in a page can be read by anybody who opens it. An installation key there gives every visitor the calls of the installation; one with `act_for_user` lets a visitor call as any user. The gateway cannot tell a key in a browser from one on a server.
+
+A page sends the user's token in `authorization`; `x-api-key` is not allowed from a page. In the two usual libraries:
+
+```js
+new OpenAI({ baseURL: "https://<installation>/huginn/v1", apiKey: userToken, dangerouslyAllowBrowser: true })
+new Anthropic({ baseURL: "https://<installation>/huginn", authToken: userToken, apiKey: null, dangerouslyAllowBrowser: true })
+```
+
+The library calls its option "dangerous" because of keys; a user's token that lives a short time is what belongs here. Anthropic's library calls the route of the Messages format, `/huginn/v1/messages`.
+
+Which headers a script may send and read is in the package `httpx` of `odin`. A header that is not listed there is refused by the browser.
+
+## Test
+
+```sh
+make check        # format, go vet, staticcheck
+make test         # unit tests
+make itest        # with the development stack
+make openapi      # the description against the code
+```
+
+The integration tests need the development stack of [`odin`](https://github.com/iRavenIO/odin), cloned beside this repository (`../odin/dev/up.sh`). Without it they are skipped, and a skipped test is not a pass.
+
+## When something fails
+
+One test for each row of this table. The `TestRow_` tests run the real programs and take a store away through a proxy in the test; the stack itself is not touched. They need an address of this machine in a private network, for the fake providers.
+
+| If | Test |
+|---|---|
+| The cache does not answer | `TestRow_TheCacheDoesNotAnswer`, `TestCall_CacheStopped_503` (`meter_unavailable`) |
+| The cache was emptied | `TestRow_TheCacheWasEmptied` |
+| rqlite has no leader | `TestRow_RqliteHasNoLeader` |
+| The key service is down | `TestRow_TheKeyServiceIsDown` |
+| The queue is down | `TestRow_TheQueueIsDown`, `TestQueueDown_BuffersThenRefuses` (the limit) |
+| A gateway stops while the queue is down | `TestRow_AGatewayStopsWhileTheQueueIsDown`, `TestStop_TriesAgainWhileThereIsTime`, `TestStop_ParksWhatTheQueueDidNotTake`, `TestStop_TellsWhatIsLost`, `TestCompare_AParkedRecordIsNotTakenBack`, `TestUsage_EventTwice_OneRow` |
+| ClickHouse is down | `TestRow_ClickHouseIsDown`, `TestRebuild_WaitsWhileClickHouseDown` |
+| A provider is down | `TestRow_AProviderIsDown` |
+| The object store is away | `TestRow_TheObjectStoreIsAway` |
+| The response cache cannot be read or written | `TestCache_UnreachableOrUnreadableIsAMiss` |
+| Pattern guards are not done in their time | `TestInput_OutOfTime`, `TestOutput_OutOfTime`, `TestOutput_SlowLookIsRefused` |
+| A model guard cannot judge | `TestModelGuard_OnError_allow`, `TestModelGuard_OnError_refuse`, `TestModelGuard_UnreadableAnswer` |
+| The `jobs` copies stop, or the cache was emptied, while a job runs | `TestJob_HoldOutlivesTheJobsService`, `TestJob_HoldComesBackAfterTheCacheWasEmptied` |
+
+## Directories
+
+| Folder or file | What it holds |
+|---|---|
+| [`cmd`](cmd/README.md) | the program |
+| [`internal`](internal/README.md) | the code |
+| [`migrations`](migrations/README.md) | the tables |
+| `settings.go` | the settings and the embedded migrations |
+| `openapi.yaml` | the description of the routes |
+| `catalogue_*_test.go` | each write of the catalogue raises its version once |
+
+## Status
+
+- Built: the catalogue's routes; the gateway's doors for OpenAI-compatible providers, Anthropic, Gemini and MiniMax, with five ways of choosing a route; the meter with ceilings, limits and usage.
+- Built also: limits of requests and tokens a minute and of calls at once, the providers' own limits a minute, and the alerts of ceilings and missing prices.
+- Built also: rules, with their routes, and the tags of a call ([`internal/rules`](internal/rules/README.md)). A rule can lead callers to a name that they may not ask for themselves; the answer shows the asked name.
+- Built also: the wishes per call.
+- Built also: pattern guards on the input and the output of every door, with their routes ([`internal/guards`](internal/guards/README.md)).
+- Built also: model guards: a guard that asks a model, paid like any call.
+- Built also: the answer cache of the names that have it on ([`internal/respcache`](internal/respcache/respcache.go)).
+- Built also: files (`/huginn/v1/files`), uploaded to and fetched from the object store directly ([`internal/jobs`](internal/jobs/README.md)).
+- Built also: jobs (`/huginn/v1/jobs`), the calls whose result comes later: a batch at `anthropic`, a video at `minimax`.
+- Built also: a guard or a rule tried on past calls before it is saved ([`internal/pastcalls`](internal/pastcalls/README.md)). Not finished: the portal does not show these looks yet.
+
+## Read next
+
+[`internal/gateway`](internal/gateway/README.md) for the path of a call, then [`internal`](internal/README.md) for the other packages.
+
+## Licence
+
+Apache License 2.0. See [LICENSE](LICENSE).

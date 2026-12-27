@@ -1,0 +1,185 @@
+{
+ "door": "openai_chat",
+ "model": "gemini-test",
+ "url": "/v1beta/models/gemini-test:generateContent",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "weather",
+     "description": "Weather of a town",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "town": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "tool_choice": "required",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Weather in Oslo?"
+   },
+   {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+     {
+      "id": "c1",
+      "type": "function",
+      "function": {
+       "name": "weather",
+       "arguments": "{\"town\":\"Oslo\"}"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "tool_call_id": "c1",
+    "content": "cold"
+   }
+  ]
+ },
+ "upstream": {
+  "contents": [
+   {
+    "role": "user",
+    "parts": [
+     {
+      "text": "Weather in Oslo?"
+     }
+    ]
+   },
+   {
+    "role": "model",
+    "parts": [
+     {
+      "functionCall": {
+       "id": "c1",
+       "name": "weather",
+       "args": {
+        "town": "Oslo"
+       }
+      },
+      "thoughtSignature": "skip_thought_signature_validator"
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "parts": [
+     {
+      "functionResponse": {
+       "id": "c1",
+       "name": "weather",
+       "response": {
+        "result": "cold"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "tools": [
+   {
+    "functionDeclarations": [
+     {
+      "name": "weather",
+      "description": "Weather of a town",
+      "parametersJsonSchema": {
+       "type": "object",
+       "properties": {
+        "town": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "toolConfig": {
+   "functionCallingConfig": {
+    "mode": "ANY"
+   }
+  },
+  "generationConfig": {
+   "maxOutputTokens": 50
+  }
+ },
+ "reply": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "id": "t2",
+        "name": "weather",
+        "args": {
+         "town": "Rome"
+        }
+       }
+      }
+     ]
+    },
+    "index": 0,
+    "finishReason": "STOP"
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 30,
+   "candidatesTokenCount": 9,
+   "cachedContentTokenCount": 0,
+   "thoughtsTokenCount": 0,
+   "totalTokenCount": 39
+  },
+  "modelVersion": "gemini-test",
+  "responseId": "r1"
+ },
+ "want": {
+  "id": "r1",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "gemini-test",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "tool_calls": [
+      {
+       "id": "t2",
+       "type": "function",
+       "function": {
+        "name": "weather",
+        "arguments": "{\"town\":\"Rome\"}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 30,
+   "completion_tokens": 9,
+   "total_tokens": 39
+  }
+ },
+ "usage": {
+  "InputToken": 30,
+  "OutputToken": 9
+ }
+}

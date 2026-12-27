@@ -1,0 +1,106 @@
+{
+ "door": "anthropic_messages",
+ "model": "gpt-test",
+ "url": "/chat/completions",
+ "request": {
+  "model": "n",
+  "max_tokens": 50,
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "image",
+      "source": {
+       "type": "base64",
+       "media_type": "image/png",
+       "data": "iVBORw0KGgo="
+      }
+     },
+     {
+      "type": "image",
+      "source": {
+       "type": "url",
+       "url": "https://example.test/a.jpg"
+      }
+     },
+     {
+      "type": "text",
+      "text": "What?"
+     }
+    ]
+   }
+  ]
+ },
+ "upstream": {
+  "model": "gpt-test",
+  "max_completion_tokens": 50,
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "data:image/png;base64,iVBORw0KGgo="
+      }
+     },
+     {
+      "type": "image_url",
+      "image_url": {
+       "url": "https://example.test/a.jpg"
+      }
+     },
+     {
+      "type": "text",
+      "text": "What?"
+     }
+    ]
+   }
+  ]
+ },
+ "reply": {
+  "id": "c9",
+  "object": "chat.completion",
+  "model": "gpt-test",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "A"
+    },
+    "finish_reason": "length"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 100,
+   "completion_tokens": 2,
+   "total_tokens": 102
+  }
+ },
+ "want": {
+  "id": "c9",
+  "type": "message",
+  "role": "assistant",
+  "model": "gpt-test",
+  "content": [
+   {
+    "type": "text",
+    "text": "A"
+   }
+  ],
+  "stop_reason": "max_tokens",
+  "stop_sequence": null,
+  "usage": {
+   "input_tokens": 100,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "output_tokens": 2
+  }
+ },
+ "usage": {
+  "InputToken": 100,
+  "OutputToken": 2
+ }
+}
