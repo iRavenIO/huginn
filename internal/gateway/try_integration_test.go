@@ -912,6 +912,7 @@ func TestTry_WritesNothing(t *testing.T) {
 			_, err := h.cache.Run(t.Context(), expire, []string{"huginn:route:{rte_a}"})
 			require.NoError(t, err)
 			h.g.calls.Wait()
+			h.g.tracesUnderWay.Wait() // its trace is a message too
 			if x.edit != nil {
 				h.publish(x.edit)
 			}
