@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,7 +44,8 @@ func guardTry(t *testing.T) (*harness, func(token, body string) (int, string), s
 	h.rows.rows.Guards = []domain.Guard{{ID: id, Title: "judge", Kind: "model", Stage: "input", Action: "refuse",
 		StreamMode: "hold", OnError: "refuse", Enabled: true, Names: []string{},
 		Config: json.RawMessage(`{"name":"judge","instruction":"judge it","send":"all_messages"}`)}}
-	rt := authz.NewRouter(authz.Deps{Limits: httpx.Limits{Product: h.issuer.Tenant, Cache: testkit.Stack(t).Cache(), Clock: h.s.Clock},
+	// The limit counts per minute of the clock: a clock that runs could start the next minute in the middle of a test.
+	rt := authz.NewRouter(authz.Deps{Limits: httpx.Limits{Product: h.issuer.Tenant, Cache: testkit.Stack(t).Cache(), Clock: still(time.Now())},
 		BaseURL: h.issuer.Base, InstallState: func(context.Context) (string, error) { return "installed", nil },
 		Verifier: h.issuer.Verifier()})
 	(&catalog.Service{Store: h.rows, Drivers: h.s.Drivers, TryModel: h.s.TryGuard}).Register(rt)
