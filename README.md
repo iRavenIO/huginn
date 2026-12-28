@@ -48,7 +48,7 @@ A call is counted against the limits of the installation, its user and its key (
 
 An admin can raise a ceiling until a time (`POST /huginn/v1/ceilings/{id}/raise`, at most 31 days; `DELETE` ends it), and `GET /huginn/v1/ceilings/{id}/spending` says who filled its present window.
 
-A caller with the right `huginn.ceiling.run` can bound one run of an agent: it sends the tag `odin-tag-run` and the header `odin-run-ceiling: <credits>` with the first call. Every later call of that user (or of that key, when it names none) with the tag is held against the amount too, until 24 hours after the last one. The first amount holds. A call without the tag is outside it.
+A caller with the right `huginn.ceiling.run` can bound one run of an agent: it sends the tag `odin-tag-run` and the header `odin-run-ceiling: <credits>` with the first call. Every later call of that user (or of that key, when it names none) with the tag is held against the amount too, until 24 hours after the last one. The first amount holds. A call without the tag is outside it. The amount and what is counted in it are in the cache only. If the cache loses them, what the run had spent is forgotten, and the run has no ceiling until a call gives the header again. A call or a job of the run that was under way brings the old amount back, a call when it ends and a job while it runs, and the count starts anew with what these cost. A program that sends the header with every call is bounded again from its next one.
 
 Ceilings raise `huginn.ceiling.warn` and `huginn.ceiling.reached`, and a route without a price `huginn.price.missing`, each with the id of the thing.
 
@@ -81,7 +81,7 @@ new Anthropic({ baseURL: "https://<installation>/huginn", authToken: userToken, 
 
 The library calls its option "dangerous" because of keys; a user's token that lives a short time is what belongs here. Anthropic's library calls the route of the Messages format, `/huginn/v1/messages`.
 
-Which headers a script may send and read is in the package `httpx` of `odin`. A header that is not listed there is refused by the browser.
+Which headers a script may send and read is in the package `httpx` of `odin`. A header that is not listed there is refused by the browser. `odin-run-ceiling` is not listed: a service or a program bounds a run, not a page.
 
 ## Test
 
