@@ -6,7 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"net/http/httptest"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,6 +25,7 @@ import (
 	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/testkit"
 
+	"github.com/iRavenIO/huginn/internal/apitest"
 	"github.com/iRavenIO/huginn/internal/catalog"
 	"github.com/iRavenIO/huginn/internal/domain"
 	"github.com/iRavenIO/huginn/internal/driver"
@@ -752,4 +756,131 @@ func TestJob_Split_MovedAndRefused_GivesTheEstimateBack(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, served["rte_va"])
 	assert.Zero(t, served["rte_vb"])
+}
+
+// keyed starts a job under an Idempotency-Key.
+func (k *jobKit) keyed(c who, key, body string) (int, map[string]any) {
+	k.t.Helper()
+	r := httptest.NewRequest("POST", jobsPath, strings.NewReader(body))
+	r.Header.Set("Authorization", "Bearer "+c.token)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Idempotency-Key", key)
+	w := httptest.NewRecorder()
+	k.h.ServeHTTP(w, r)
+	apitest.Answer(k.t, "POST", jobsPath, w.Code, w.Body.Bytes())
+	var out map[string]any
+	assert.NoError(k.t, json.Unmarshal(w.Body.Bytes(), &out))
+	return w.Code, out
+}
+
+func TestJob_Repeat_GivesTheSameJob(t *testing.T) {
+	k := newJobKit(t)
+	u := k.member()
+	k.started("up1")
+	status, out := k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	id := out["id"].(string)
+
+	status, out = k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	assert.Equal(t, id, out["id"])
+	assert.Equal(t, meterkeys.Amounts{Held: videoHeld}, k.counted())
+
+	status, out = k.keyed(u, "one", batchJob)
+	require.Equal(t, 409, status, out)
+	assert.Equal(t, "idempotency_conflict", out["error"].(map[string]any)["code"])
+	for _, bad := range []string{"", "a b", strings.Repeat("x", 129)} {
+		status, out = k.keyed(u, bad, videoJob)
+		assert.Equal(t, 400, status, "%q %v", bad, out)
+	}
+
+	// Nothing of it is in the cache.
+	k.empty()
+	status, out = k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	assert.Equal(t, id, out["id"])
+	assert.Len(t, k.a.Asked(), 1)
+
+	k.started("up2")
+	status, out = k.keyed(k.member(), "one", videoJob)
+	require.Equal(t, 202, status, out)
+	assert.NotEqual(t, id, out["id"])
+	for _, upstream := range []string{"up3", "up4"} {
+		k.started(upstream)
+		k.submit(u, videoJob)
+	}
+	assert.Len(t, read(t, k.db, "SELECT id FROM huginn_job"), 4)
+}
+
+func TestJob_Repeat_AtTheSameTime(t *testing.T) {
+	k := newJobKit(t)
+	u := k.member()
+	// Both have looked for the key and found nothing before either writes its row.
+	var arrived atomic.Int32
+	both := make(chan struct{})
+	k.s.JobDays = func() int64 {
+		if arrived.Add(1) == 2 {
+			close(both)
+		}
+		<-both
+		return 7
+	}
+	k.started("up1")
+	var ids [2]any
+	var wg sync.WaitGroup
+	for i := range ids {
+		wg.Go(func() {
+			status, out := k.keyed(u, "one", videoJob)
+			assert.Equal(t, 202, status, out)
+			ids[i] = out["id"]
+		})
+	}
+	wg.Wait()
+	assert.Equal(t, ids[0], ids[1])
+	assert.Len(t, k.a.Asked(), 1)
+	assert.Len(t, read(t, k.db, "SELECT id FROM huginn_job"), 1)
+	assert.Equal(t, meterkeys.Amounts{Held: videoHeld}, k.counted())
+}
+
+func TestJob_Repeat_AfterARefusalOrANextProvider(t *testing.T) {
+	k := newJobKit(t)
+	u := k.member()
+	k.a.Script(fake.Answer{Status: 400, Body: `{}`})
+	status, out := k.keyed(u, "one", videoJob)
+	require.Equal(t, 502, status, out)
+
+	k.a.Script(fake.Answer{Status: 429, Body: `{}`})
+	k.b.Script(fake.Answer{Body: `{"id":"upb"}`})
+	status, out = k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	id := out["id"].(string)
+	status, out = k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	assert.Equal(t, id, out["id"])
+	assert.Equal(t, "prv_b", out["provider"])
+	assert.Len(t, k.a.Asked(), 2)
+	assert.Len(t, k.b.Asked(), 1)
+}
+
+// The service stopped before the provider's answer was written: the job ends where it stands, and no second
+// one is started.
+func TestJob_Repeat_OfARowLeftAtTheStart(t *testing.T) {
+	k := newJobKit(t)
+	u := k.member()
+	k.started("up1")
+	status, out := k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	id := out["id"].(string)
+	_, err := k.db.Exec(t.Context(), rq.Stmt{SQL: "UPDATE huginn_job SET step = 'starting', upstream_id = NULL, next_poll_at = 0"})
+	require.NoError(t, err)
+
+	status, out = k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	assert.Equal(t, id, out["id"])
+	k.once(u, id, "failed", videoHeld)
+	status, out = k.keyed(u, "one", videoJob)
+	require.Equal(t, 202, status, out)
+	assert.Equal(t, id, out["id"])
+	assert.Equal(t, "failed", out["state"])
+	assert.Len(t, k.a.Asked(), 1)
 }

@@ -32,6 +32,8 @@ rqlite, the cache, the queue (`odin.heimdall.user.deleted`, `odin.heimdall.key.r
 | A completed file is a copy at a path no upload address leads to | what was checked is what is read |
 | Removal: the row passes its time, then the objects go, then the row | a row never offers a file that is gone, and a failure is tried again |
 | No address and no content in a log, a trace or an event | an address is the file for as long as it lives |
+| A start with an `Idempotency-Key` is one job for each owner and application, and the row decides | a caller that lost the answer must not pay twice |
+| The key and the request are kept hashed, as long as the row of the job | nothing of the caller's text is kept |
 
 ## A job
 
@@ -42,6 +44,8 @@ rqlite, the cache, the queue (`odin.heimdall.user.deleted`, `odin.heimdall.key.r
 | `ending` | the hold is settled and the record of usage sent | done again; a hold settles once and a record is one row |
 | `settled` | `odin.huginn.job.finished` is sent | sent again |
 | `done` | | |
+
+A request refused before a provider took it leaves no row, so its key is free again. A repeat that meets such a request while it runs gets its job, which is gone a moment later.
 
 Nothing is counted as free because something failed: where the provider does not say what was used, what was held is counted.
 

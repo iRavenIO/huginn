@@ -111,12 +111,13 @@ func (c *call) replaceText(changed []driver.TextPart) ([]byte, error) {
 }
 
 // StartJob reads {"name","kind","body"}, takes it through the steps of a call and starts it at a provider.
+// read is given the whole request before any other step; its error ends the call there.
 // save is called before every request to a provider, so that a job that may have started is never unknown.
 //
 // Without an error the provider took the job and upstream is its id. With an error and a plan the job may
 // have started: what is held is to be counted, and it is not started again. With an error and no plan nothing
 // is held and no work was done.
-func (g *Gateway) StartJob(w http.ResponseWriter, r *http.Request, id string, save func(JobPlan) error) (upstream string, plan *JobPlan, err error) {
+func (g *Gateway) StartJob(w http.ResponseWriter, r *http.Request, id string, read func([]byte) error, save func(JobPlan) error) (upstream string, plan *JobPlan, err error) {
 	c := &call{g: g, w: w, r: r, id: ids.New(domain.PrefixCall), start: g.Clock.Now(), status: "ok",
 		caller: credential.From(r.Context())}
 	if !g.admit() {
@@ -137,7 +138,11 @@ func (g *Gateway) StartJob(w http.ResponseWriter, r *http.Request, id string, sa
 		}
 	}()
 
-	if err := c.readJob(); err != nil {
+	raw, err := c.readJob()
+	if err != nil {
+		return "", nil, err
+	}
+	if err := read(raw); err != nil {
 		return "", nil, err
 	}
 	for _, step := range []func() error{c.rate, c.rules, c.wish, c.resolve, c.guardJob, c.candidates} {
@@ -163,18 +168,18 @@ func (c *call) tellJobRefusal(err error) {
 }
 
 // readJob is step 2 for a job.
-func (c *call) readJob() error {
+func (c *call) readJob() ([]byte, error) {
 	c.index = c.g.Catalogue()
 	if c.index == nil {
-		return errs.New("meter_unavailable")
+		return nil, errs.New("meter_unavailable")
 	}
 	raw, err := c.body(c.g.Settings.Int("huginn.call.max_body_mb") << 20)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Refuses what two readers could read in two ways.
 	if _, err := driver.Parse(raw); err != nil {
-		return errs.New("invalid_request", map[string]any{"field": "body"})
+		return nil, errs.New("invalid_request", map[string]any{"field": "body"})
 	}
 	var in struct {
 		Name string          `json:"name"`
@@ -185,21 +190,21 @@ func (c *call) readJob() error {
 	strict.DisallowUnknownFields()
 	switch {
 	case strict.Decode(&in) != nil || len(in.Body) == 0 || in.Body[0] != '{':
-		return errs.New("invalid_request", map[string]any{"field": "body"})
+		return nil, errs.New("invalid_request", map[string]any{"field": "body"})
 	case in.Name == "":
-		return errs.New("invalid_request", map[string]any{"field": "name"})
+		return nil, errs.New("invalid_request", map[string]any{"field": "name"})
 	}
 	j, ok := c.jobDriver(in.Kind)
 	if !ok {
-		return errs.New("invalid_request", map[string]any{"field": "kind"})
+		return nil, errs.New("invalid_request", map[string]any{"field": "kind"})
 	}
 	tags, bad := rules.ReadTags(c.r.Header)
 	if bad != "" {
-		return errs.New("invalid_request", map[string]any{"field": bad})
+		return nil, errs.New("invalid_request", map[string]any{"field": bad})
 	}
 	read, err := j.JobRead(in.Kind, in.Body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	c.name, c.tags = in.Name, tags
 	c.req = driver.Request{Door: j.JobDoor(in.Kind), Body: in.Body, Header: c.r.Header}
@@ -210,7 +215,7 @@ func (c *call) readJob() error {
 		c.est.OutputToken = min(c.est.OutputToken+u.OutputToken, meterkeys.MaxAmount)
 		c.est.VideoSecond += u.VideoSecond
 	}
-	return nil
+	return raw, nil
 }
 
 func (c *call) jobDriver(kind string) (driver.JobDriver, bool) {

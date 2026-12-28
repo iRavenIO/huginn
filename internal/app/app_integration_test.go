@@ -199,7 +199,7 @@ var columns = map[string]string{
 	"huginn_ceiling":    "id subject_kind subject_id window limit_credits warn_percent enabled version raised_credits raised_until",
 	"huginn_limit":      "id subject_kind subject_id rpm tpm concurrent version",
 	"huginn_job": "id user key name model provider route kind upstream_id state hold hold_credits result_file " +
-		"error_code next_poll_at polls finished_at expires_at step cancel claim cost plan record",
+		"error_code next_poll_at polls finished_at expires_at step cancel claim cost plan record repeat_key repeat_sum",
 	"huginn_file":              "id owner_user owner_key purpose media_type bytes state expires_at object",
 	"huginn_catalogue_version": "id version",
 }
