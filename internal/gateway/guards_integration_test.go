@@ -658,6 +658,11 @@ func TestGuardNames_BySlugAndWish(t *testing.T) {
 	// Without the right to any model, nobody learns that a guard stands there.
 	status, body = wished.send(wished.overKey(), ask("house"), "odin-model", "the-other")
 	assert.Equal(t, 403, status, body)
+	narrow := wished.apiKey(t, nil, "huginn.call", "huginn.route.same_model", "huginn.route.any_model")
+	status, body = wished.send(narrow, ask("house"), "odin-model", "the-other")
+	assert.Equal(t, 403, status, "the narrow right: "+body)
+	_, none := wished.send(narrow, ask("house"), "odin-model", "no-such-model")
+	assert.Equal(t, none, body, "nobody learns what there is")
 
 	asked := with(nil, "", refuse("nam_a"))
 	status, body = asked.send(asked.overKey("huginn.route.any_model"), ask("house"), "odin-model", "the-other")

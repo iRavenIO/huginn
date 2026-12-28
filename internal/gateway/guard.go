@@ -26,12 +26,17 @@ func (c *call) guardNames() []string {
 	// The name a slug stands for has the id of its model.
 	names := append([]string{c.found.ID}, c.index.Holders[c.found.ID]...)
 	m, ok := c.index.BySlug[c.wishes.Model]
-	// Without the right to any model, step 9 refuses the wish, and no guard may tell what the model is.
+	// A wish that step 9 refuses brings no guard with it: none may tell what the model is.
 	if ok && !slices.ContainsFunc(c.found.Models, func(x domain.NameModel) bool { return x.Model == m.ID }) &&
-		(authz.Rule{Permission: anyModel}).Decide(c.caller) == nil {
+		c.mayLeaveChain() {
 		names = append(names, c.index.Holders[m.ID]...)
 	}
 	return names
+}
+
+// mayLeaveChain tells whether the caller may wish for a model that the chain of the name does not hold.
+func (c *call) mayLeaveChain() bool {
+	return !c.chainOnly && (authz.Rule{Permission: anyModel}).Decide(c.caller) == nil
 }
 
 // guardInput is step 7: the guards of the name that serves. A guard that cannot be run refuses here, for both

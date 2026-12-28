@@ -100,7 +100,9 @@ type call struct {
 	ctx context.Context
 	// wished says that the call carries a wish about its route, which is not cached.
 	wished bool
-	cache  answering
+	// chainOnly says that the caller pins a model by the narrow right, so none outside the chain.
+	chainOnly bool
+	cache     answering
 	// failed is the error that was answered.
 	failed *errs.Error
 	// job is set for a job, whose body is read by the driver of its kind.
@@ -380,7 +382,8 @@ func (c *call) facts() rules.Input {
 }
 
 // wish is step 5: the headers about the route need the right to override, and an empty one counts as not sent.
-// The tags were read with the body.
+// The narrow right to the same model opens odin-model alone, for a model of the chain. The tags were read with the
+// body.
 func (c *call) wish() error {
 	h := c.r.Header
 	c.noStore = noStore(h)
@@ -390,7 +393,10 @@ func (c *call) wish() error {
 	}
 	c.wished = true
 	if (authz.Rule{Permission: override}).Decide(c.caller) != nil {
-		return errs.New("override_not_allowed")
+		if policy != "" || provider != "" || only != "" || (authz.Rule{Permission: sameModel}).Decide(c.caller) != nil {
+			return errs.New("override_not_allowed")
+		}
+		c.chainOnly = true
 	}
 	switch {
 	case policy != "" && !slices.Contains(choose.Policies, policy):
@@ -470,7 +476,8 @@ func (c *call) candidates() error {
 }
 
 // chain is where the candidates come from: the name, or, for a wished model that it does not hold, that model
-// alone under the name. Only the right to any model opens that, and without it nobody learns what there is.
+// alone under the name. Only the rights to override and to any model open that, and without them nobody learns what
+// there is.
 func (c *call) chain() (*domain.DocName, error) {
 	if c.wishes.Model == "" {
 		return c.found, nil
@@ -479,7 +486,7 @@ func (c *call) chain() (*domain.DocName, error) {
 	if ok && slices.ContainsFunc(c.found.Models, func(x domain.NameModel) bool { return x.Model == m.ID }) {
 		return c.found, nil
 	}
-	if (authz.Rule{Permission: anyModel}).Decide(c.caller) != nil {
+	if !c.mayLeaveChain() {
 		return nil, errs.New("override_not_allowed")
 	}
 	if !ok || !m.Enabled {

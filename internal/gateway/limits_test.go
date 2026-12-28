@@ -35,6 +35,19 @@ func TestRate_DefaultsForUserAndKey(t *testing.T) {
 	assert.Equal(t, []meterkeys.Subject{all, {Kind: "user", ID: "usr_x", RPM: n(10), TPM: n(1000)}}, of("usr_x", ""))
 }
 
+// With the narrow right a wished model outside the chain brings no guard, also from a caller with the right to any model.
+func TestWish_GuardNamesOfTheNarrowRight(t *testing.T) {
+	index := &catalog.Index{BySlug: map[string]*domain.DocModel{"the-other": {ID: "mdl_b"}},
+		Holders: map[string][]string{"mdl_b": {"nam_b"}}}
+	found := &domain.DocName{ID: "nam_a"}
+	caller := credential.Caller{Kind: credential.Key, Scopes: []string{"huginn.route.any_model"}}
+	c := &call{index: index, found: found, caller: caller}
+	c.wishes.Model = "the-other"
+	assert.Equal(t, []string{"nam_a", "nam_b"}, c.guardNames())
+	c.chainOnly = true
+	assert.Equal(t, []string{"nam_a"}, c.guardNames())
+}
+
 func TestWish_CacheNoStore(t *testing.T) {
 	for value, want := range map[string]bool{"no-store": true, "": false, "no-cache": false, "max-age=0": false} {
 		h := http.Header{}
