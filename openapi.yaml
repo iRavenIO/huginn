@@ -3046,5 +3046,7 @@ components:
         object: {"type": "string"}
         created: {"type": "integer", "format": "int64"}
         owned_by: {"type": "string"}
+        doors: {"type": "array", "items": {"type": "string"}, "description": "the doors that at least one enabled model of the name serves, those of its first model first, in their order"}
+        models: {"type": "integer", "description": "how many enabled models the name has"}
       additionalProperties: false
-      required: ["id", "object", "created", "owned_by"]
+      required: ["id", "object", "created", "owned_by", "doors", "models"]
