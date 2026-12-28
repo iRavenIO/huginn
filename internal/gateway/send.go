@@ -77,8 +77,12 @@ func (c *call) cells(provider string) ([]meterkeys.Cell, error) {
 		}
 		cat.Providers[p.ID] = b
 	}
-	return meterkeys.Cells(cat, meterkeys.Caller{User: c.caller.User, Key: c.caller.Key, Groups: c.caller.Groups},
+	out, err := meterkeys.Cells(cat, meterkeys.Caller{User: c.caller.User, Key: c.caller.Key, Groups: c.caller.Groups},
 		provider, c.g.Clock.Now())
+	if err == nil && c.runCell != nil {
+		out = append(out, *c.runCell)
+	}
+	return out, err
 }
 
 // hold reserves the candidate's estimate. Any failure refuses the call: it never runs without a hold.

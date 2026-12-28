@@ -16,6 +16,7 @@ func TestRoles_MatchSpec(t *testing.T) {
 		"huginn.catalog.read": all, "huginn.usage.read": all, "huginn.ceilings.read": all, "huginn.jobs.read": all,
 		"huginn.names.write": developer, "huginn.route.override": developer, "huginn.route.any_model": developer,
 		"huginn.route.same_model": developer,
+		"huginn.ceiling.run":      developer,
 		"huginn.providers.write":  none, "huginn.models.write": none, "huginn.guards.write": none, "huginn.ceilings.write": none,
 	} {
 		for _, role := range []string{"owner", "admin", "developer", "reader"} {

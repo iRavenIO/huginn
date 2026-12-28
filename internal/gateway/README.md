@@ -15,6 +15,7 @@ product that keeps traces.
 | `looking.go` | the time the pattern guards may look: 15 seconds for a question, and for each look at an answer; never longer than the call lives |
 | `health.go` | what a try told about its route, the split counters, and clearing alerts when the thing is gone |
 | `limits.go` | the limits of a call and of its provider, and the alerts of ceilings and prices |
+| `run.go` | the ceiling of one run, by the tag `run` and the header `odin-run-ceiling` |
 | `trace.go` | the level of a call, the record sent to Saga, its bounds |
 | `media.go` | lifting pictures, sound and video out of the content and storing them |
 | `try.go` | what a call would get: what a try notes on its way, and what can be said for certain |

@@ -212,6 +212,8 @@ func (c *call) spendSlot(slot *meterkeys.Slot, u driver.Usage) {
 
 // warn raises the alerts of the ceilings that the settled amounts have reached.
 func (g *Gateway) warn(cells []meterkeys.Cell) {
+	// The ceiling of a run is its caller's own and nobody watches it.
+	cells = slices.DeleteFunc(slices.Clone(cells), func(x meterkeys.Cell) bool { return x.Kind == meterkeys.KindRun })
 	ctx, cancel := context.WithTimeout(g.base(), cacheLimit)
 	defer cancel()
 	due, err := g.Meter.Due(ctx, cells)
@@ -236,7 +238,7 @@ func (g *Gateway) announce(ctx context.Context, w meterkeys.Warning) {
 
 // tellRefusal raises "reached" for a call that a ceiling refused while its settled spending is near it: else a subject a little under its ceiling is refused and nobody is told.
 func (c *call) tellRefusal(e *errs.Error) {
-	if e.Code != "ceiling_reached" || c.full == nil {
+	if e.Code != "ceiling_reached" || c.full == nil || c.full.Kind == meterkeys.KindRun {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.g.base(), cacheLimit)
