@@ -1,19 +1,19 @@
 package pastcalls
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/iRavenIO/odin/pkg/detect"
 
 	"github.com/iRavenIO/huginn/internal/driver"
 	"github.com/iRavenIO/huginn/internal/driver/openai"
@@ -47,39 +47,69 @@ func TestPast_PanicOfADriver_CountedAndNotShown(t *testing.T) {
 	assert.NotContains(t, log, "the value holds")
 }
 
-// slow is a guard of twenty patterns, each of which reads to the end of the text again and again, and what one
-// of them takes for the text when nothing stops it.
-func slow(t *testing.T) (body, text string, one time.Duration) {
+// slow is a guard of twenty patterns, each of which reads to the end of the text again and again with hundreds of
+// ways open at every character: without a stop the try takes minutes.
+func slow(t *testing.T) (body, text string) {
 	t.Helper()
 	var patterns []string
 	for i := range 20 {
-		patterns = append(patterns, fmt.Sprintf("x+[y%c]|x", 'A'+i))
+		patterns = append(patterns, fmt.Sprintf("x+(?:x?){500}[y%c]|x", 'A'+i))
 	}
 	config, err := json.Marshal(map[string]any{"detector": "regex", "patterns": patterns})
 	require.NoError(t, err)
-	text = strings.Repeat("x", 400_000)
-	d, err := detect.New("regex", []byte(`{"patterns":["x+y|x"]}`))
-	require.NoError(t, err)
-	began := time.Now()
-	_, spent := detect.Search(text, d)
-	require.True(t, spent)
-	return guardBody("input", "flag", string(config)), text, time.Since(began)
+	return guardBody("input", "flag", string(config)), strings.Repeat("x", 400_000)
+}
+
+// matching is the function that matches a pattern, as a stack names it.
+const matching = "guards.pattern.all("
+
+// inSlow calls then once the trace "slow" is asked for and the worker is in its patterns. It looks for the
+// function on the stacks, because after a fixed wait a slow machine may not be there yet, and the try would end
+// without a stop in the patterns.
+func inSlow(t *testing.T, b *bench, then func()) {
+	b.saga.answers(func(_ http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/saga/v1/traces/slow" {
+			return false
+		}
+		go func() {
+			stacks := make([]byte, 1<<20)
+			never := time.After(time.Minute)
+			for !bytes.Contains(stacks[:runtime.Stack(stacks, true)], []byte(matching)) {
+				select {
+				case <-t.Context().Done():
+					return
+				case <-never:
+					t.Errorf("%q was on no stack: has the function that matches the pattern another name?", matching)
+					then()
+					return
+				case <-time.After(5 * time.Millisecond):
+				}
+			}
+			then()
+		}()
+		return false
+	})
 }
 
 func TestPast_TimeStopsASlowPattern(t *testing.T) {
 	b := newBench(t)
-	body, text, one := slow(t)
+	body, text := slow(t)
 	b.saga.keep("quick", call("c1", "hello"))
 	b.saga.keep("slow", call("c2", text))
 	b.service.workers = 1
+	end := make(chan struct{})
 	b.service.bound = func(ctx context.Context) (context.Context, context.CancelFunc) {
-		return context.WithTimeoutCause(ctx, 2*one, errTime)
+		ctx, cancel := context.WithCancelCause(ctx)
+		go func() { <-end; cancel(errTime) }()
+		return ctx, func() { cancel(nil) }
 	}
+	// One worker asks for "slow" only when it is done with "quick".
+	inSlow(t, b, func() { close(end) })
 	began := time.Now()
 	out := b.ok(guardsPath, body)
-	// Without an end the twenty take twenty times as long as one.
-	assert.Less(t, time.Since(began), 10*one)
+	assert.Less(t, time.Since(began), time.Minute)
 	assert.Equal(t, "time", out["stopped"])
+	assert.Equal(t, 1.0, out["looked"])
 	assert.Zero(t, b.service.looking.Load(), "a worker lives on after the answer")
 	assert.Zero(t, b.service.places.Taken())
 	assert.NotContains(t, spans(out), "c2")
@@ -87,31 +117,27 @@ func TestPast_TimeStopsASlowPattern(t *testing.T) {
 
 func TestPast_MemberGone_StopsASlowPattern(t *testing.T) {
 	b := newBench(t)
-	body, text, one := slow(t)
+	body, text := slow(t)
 	b.saga.keep("slow", call("c1", text), call("c2", text))
 	ctx, leave := context.WithCancel(t.Context())
 	defer leave()
 	r := httptest.NewRequestWithContext(ctx, "POST", guardsPath, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Authorization", "Bearer "+b.owner)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		b.handler.ServeHTTP(httptest.NewRecorder(), r)
-	}()
-	for b.service.looking.Load() == 0 {
-		select {
-		case <-done:
-			require.FailNow(t, "the try ended before it began to look")
-		case <-time.After(time.Millisecond):
-		}
+	var left time.Time
+	gone := make(chan struct{})
+	inSlow(t, b, func() {
+		left = time.Now()
+		leave()
+		close(gone)
+	})
+	b.handler.ServeHTTP(httptest.NewRecorder(), r)
+	select {
+	case <-gone:
+	default:
+		require.FailNow(t, "the try ended before the member left", "was %q ever on a stack?", matching)
 	}
-	// It is in the middle of the first pattern or on its way there.
-	<-time.After(one / 2)
-	left := time.Now()
-	leave()
-	<-done
-	assert.Less(t, time.Since(left), 10*one)
+	assert.Less(t, time.Since(left), time.Minute)
 	assert.Zero(t, b.service.looking.Load(), "a worker lives on after the member left")
 	assert.Zero(t, b.service.places.Taken())
 }
