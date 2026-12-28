@@ -2,6 +2,7 @@ package rules
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -64,5 +65,6 @@ func TestNeedsRecord(t *testing.T) {
 	} {
 		list, _ := Compile([]domain.Rule{refusing("r", when)})
 		assert.Equal(t, want, NeedsRecord(list), when)
+		assert.Equal(t, strings.Contains(when, "user.attr."), NeedsAttrs(list), when)
 	}
 }

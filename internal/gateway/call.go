@@ -337,11 +337,14 @@ func (c *call) rules() error {
 	return nil
 }
 
-// owner adds, for a user's own key, the role and the attributes of its user, which the key's record does not
-// say, when a rule reads them. They are for rules alone. Without the record the rules cannot be judged, and the
-// call is refused: a restriction never falls away.
+// owner adds what the credential does not say of its user and the published record does, when a rule reads it:
+// for a user's own key the role and the attributes, and for a user's token without attributes the attributes, as
+// a token goes without them when they would make it too long. They are for rules alone. Without the record the
+// rules cannot be judged, and the call is refused: a restriction never falls away.
 func (c *call) owner(in *rules.Input) error {
-	if in.Caller != "user_key" || !rules.NeedsRecord(c.index.Rules) {
+	key := in.Caller == "user_key" && rules.NeedsRecord(c.index.Rules)
+	token := c.caller.Kind == credential.User && len(c.caller.Attrs) == 0 && rules.NeedsAttrs(c.index.Rules)
+	if !key && !token {
 		return nil
 	}
 	var rec credential.Published
@@ -357,14 +360,18 @@ func (c *call) owner(in *rules.Input) error {
 	case err != nil:
 		return errs.New("cache_unavailable")
 	case !found:
-		return errs.New("forbidden")
+		return errs.New("forbidden", map[string]any{"reason": "no_user_record"})
 	}
-	in.User.Role, in.User.Attrs = rec.Role, rec.Attrs
+	if key {
+		in.User.Role = rec.Role
+	}
+	in.User.Attrs = rec.Attrs
 	return nil
 }
 
-// facts is what a rule may look at. A token gives its user's role, groups and attributes. A key that names a
-// user gives those of the published record. A user's own key gives the groups of its record (owner adds the rest).
+// facts is what a rule may look at. A token gives its user's role, groups and attributes (owner adds attributes
+// that it left out). A key that names a user gives those of the published record. A user's own key gives the
+// groups of its record (owner adds the rest).
 func (c *call) facts() rules.Input {
 	kind, role := c.callerKind(), c.caller.Role
 	known := c.caller.Kind == credential.User || kind == "user_key"

@@ -476,12 +476,17 @@ func Aliases(in Input, names []string) (out []map[string]any) {
 	return out
 }
 
+// NeedsAttrs tells whether a rule looks at an attribute of the user.
+func NeedsAttrs(list []Rule) bool {
+	return slices.ContainsFunc(list, func(r Rule) bool {
+		return slices.ContainsFunc(r.when, func(c condition) bool { return strings.HasPrefix(c.field, "user.attr.") })
+	})
+}
+
 // NeedsRecord tells whether a rule looks at what only the published record of a user says: the role and the
 // attributes.
 func NeedsRecord(list []Rule) bool {
-	return slices.ContainsFunc(list, func(r Rule) bool {
-		return slices.ContainsFunc(r.when, func(c condition) bool {
-			return c.field == "user.role" || strings.HasPrefix(c.field, "user.attr.")
-		})
+	return NeedsAttrs(list) || slices.ContainsFunc(list, func(r Rule) bool {
+		return slices.ContainsFunc(r.when, func(c condition) bool { return c.field == "user.role" })
 	})
 }

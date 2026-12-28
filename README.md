@@ -58,7 +58,7 @@ An installation key with the scope `act_for_user` names a user in the header `od
 
 ## Refused calls
 
-A rule holds however a model is asked for: by its slug it is judged for every name that holds the model, and a user's own key has the role, groups and attributes of its user for the rules alone.
+A rule holds however a model is asked for: by its slug it is judged for every name that holds the model, and a user's own key has the role, groups and attributes of its user for the rules alone. A signed-in user's token may leave attributes out; a rule that reads one then takes them from Heimdall's published record, and without the record the call is refused with `403 forbidden`.
 
 A call that a rule, a guard, a ceiling, a limit or the lack of a model refuses is recorded and traced, without its question. Floods are counted as one record a minute for each key, name and code (`stands_for`). `GET /huginn/v1/usage` gives `refused` next to `calls`.
 
