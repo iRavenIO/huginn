@@ -691,7 +691,7 @@ func (c *call) lose(cand choose.Candidate, timedOut bool) {
 	c.spent = c.lost
 }
 
-// models lists the names the caller may see.
+// models lists the names the caller may see, each with its doors and the number of its models.
 func (g *Gateway) models(w http.ResponseWriter, r *http.Request) error {
 	i := g.Catalogue()
 	if i == nil {
@@ -707,7 +707,9 @@ func (g *Gateway) models(w http.ResponseWriter, r *http.Request) error {
 	slices.Sort(names)
 	data := []map[string]any{}
 	for _, name := range names {
-		data = append(data, map[string]any{"id": name, "object": "model", "created": 0, "owned_by": "huginn"})
+		doors, models := served(i, i.ByName[name])
+		data = append(data, map[string]any{"id": name, "object": "model", "created": 0, "owned_by": "huginn",
+			"doors": doors, "models": models})
 	}
 	b, err := json.Marshal(map[string]any{"object": "list", "data": data})
 	if err != nil {
@@ -716,4 +718,25 @@ func (g *Gateway) models(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(b)
 	return nil
+}
+
+// served gives the doors that the enabled models of a name serve, those of its first model first and in their order,
+// and how many enabled models it has.
+func served(i *catalog.Index, n *domain.DocName) (doors []string, models int) {
+	chain := slices.Clone(n.Models)
+	slices.SortStableFunc(chain, func(a, b domain.NameModel) int { return cmp.Compare(a.Priority, b.Priority) })
+	doors = []string{}
+	for _, x := range chain {
+		at := slices.IndexFunc(i.Catalogue.Models, func(m domain.DocModel) bool { return m.ID == x.Model })
+		if at < 0 || !i.Catalogue.Models[at].Enabled {
+			continue
+		}
+		models++
+		for _, door := range i.Catalogue.Models[at].Doors {
+			if !slices.Contains(doors, door) {
+				doors = append(doors, door)
+			}
+		}
+	}
+	return doors, models
 }
