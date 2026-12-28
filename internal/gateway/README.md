@@ -76,6 +76,7 @@ encoding the gateway's own error stands in its place.
 | The tags are read once (`rules.ReadTags`); more than 8, another name or a value over 64 characters refuses the call with `400` naming the header | rules, usage and trace see the same tags |
 | A tag that holds a credential of the call or an email address is left out of usage and trace, as is a URL below the level `content`; rules see every tag | a fact never holds a secret or an address |
 | The wishes (`odin-policy`, `odin-model`, `odin-provider`, `odin-no-fallback`) need `huginn.route.override`; a model outside the chain also `huginn.route.any_model` | without it a slug that exists and one that does not answer alike |
+| `huginn.route.same_model` opens `odin-model` alone, and only for a model of the chain of the name | a run of an agent stays with the model that served it, without the right to choose a route |
 | A call with `odin-cache: no-store` or a wish, tools, state at the provider or a key twice in its body is neither answered from the cache nor kept | its answer depends on more than the key holds |
 | The key hashes what the guards, routes and providers say, not the catalogue's version | an unrelated change keeps the entries, and no change that matters is missed |
 | An answer is kept only when it reached its caller whole, with status 200, and no guard let anything through by `on_error` | a hit must be as good as the call it stands for |

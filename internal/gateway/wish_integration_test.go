@@ -290,3 +290,41 @@ func TestTraceHeaders_NeverReachProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestWish_SameModel(t *testing.T) {
+	h := newHarness(t, options{edit: func(rows *domain.Rows) {
+		secondName(rows)
+		rows.Models = append(rows.Models, domain.Model{ID: "mdl_c", Slug: "switched-off", Doors: rows.Models[0].Doors, Policy: "priority"})
+		rows.Names[0].Models = append(rows.Names[0].Models, domain.NameModel{Model: "mdl_c", Priority: 2, Weight: 1})
+		rows.Models = append(rows.Models, domain.Model{ID: "mdl_d", Slug: "outside", Doors: rows.Models[0].Doors, Policy: "priority", Enabled: true})
+	}})
+	key := h.apiKey(t, nil, "huginn.call", "huginn.route.same_model")
+	status, body := h.send(key, chat, "odin-model", "the-model")
+	require.Equal(t, 200, status, body)
+	assert.Len(t, h.a.Asked(), 1)
+
+	status, body = h.send(key, chat, "odin-model", "switched-off")
+	assert.Equal(t, 503, status, body)
+	assert.Contains(t, body, "model_unavailable")
+
+	// The right to any model adds nothing without the right to override.
+	more := h.apiKey(t, nil, "huginn.call", "huginn.route.same_model", "huginn.route.any_model")
+	for _, credential := range []string{key, more} {
+		for _, slug := range []string{"outside", "the-other", "no-such-model"} {
+			status, body = h.send(credential, chat, "odin-model", slug)
+			assert.Equal(t, 403, status, "%s %s", slug, body)
+			assert.Contains(t, body, "override_not_allowed", slug)
+		}
+	}
+	for _, w := range oneOfEach {
+		if w[0] == "odin-model" {
+			continue
+		}
+		status, body = h.send(key, chat, w[0], w[1])
+		assert.Equal(t, 403, status, "%s %s", w[0], body)
+		status, body = h.send(key, chat, w[0], w[1], "odin-model", "the-model")
+		assert.Equal(t, 403, status, "%s with a model %s", w[0], body)
+	}
+	assert.Len(t, h.a.Asked(), 1)
+	assert.Empty(t, h.b.Asked())
+}

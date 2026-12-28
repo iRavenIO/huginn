@@ -53,9 +53,10 @@ const (
 	// maxRetries bounds the tries of one route, whatever the model says.
 	maxRetries = 10
 
-	scope    = "huginn.call"
-	override = "huginn.route.override"
-	anyModel = "huginn.route.any_model"
+	scope     = "huginn.call"
+	override  = "huginn.route.override"
+	anyModel  = "huginn.route.any_model"
+	sameModel = "huginn.route.same_model"
 )
 
 // Settled is the subject of the record of a call.
