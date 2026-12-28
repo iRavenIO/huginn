@@ -17,6 +17,7 @@ The meter's keys in the cache and the scripts that change them. The gateway rese
 | `reserve.lua` | holds an amount in every cell or in none |
 | `adjust.lua` | changes a held amount |
 | `settle.lua` | counts the real cost and ends a hold |
+| `run.go`, `run.lua` | the ceiling of one run, which a call makes and the cache alone holds |
 | `release.lua` | releases a lost hold |
 | `renew.lua` | moves a hold's expiry |
 | `hold.lua` | reads a hold |
@@ -62,3 +63,5 @@ go test ./internal/meterkeys
 ## Known limits
 
 The minute of the limits of an installation, user and key, and the leases of the calls in flight, are by each gateway's own clock. Copies whose clocks differ count in different minutes near a boundary, and one that is ahead by more than the lease lets another copy's calls go early. Keep the clocks of the gateways in step. The providers' minutes are the cache's.
+
+The ceiling of a run is in the cache alone, with what is counted in it. A rebuild does not bring it back: after the cache is emptied a run is without a ceiling until a call gives the header again, and counts from zero. A job that still holds an amount brings its limit back. After a job settles, its run keeps the longer life that the job gave it, 9 days by default.

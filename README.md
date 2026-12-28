@@ -48,6 +48,8 @@ A call is counted against the limits of the installation, its user and its key (
 
 An admin can raise a ceiling until a time (`POST /huginn/v1/ceilings/{id}/raise`, at most 31 days; `DELETE` ends it), and `GET /huginn/v1/ceilings/{id}/spending` says who filled its present window.
 
+A caller with the right `huginn.ceiling.run` can bound one run of an agent: it sends the tag `odin-tag-run` and the header `odin-run-ceiling: <credits>` with the first call. Every later call of that user (or of that key, when it names none) with the tag is held against the amount too, until 24 hours after the last one. The first amount holds. A call without the tag is outside it.
+
 Ceilings raise `huginn.ceiling.warn` and `huginn.ceiling.reached`, and a route without a price `huginn.price.missing`, each with the id of the thing.
 
 ## A key that acts for a user

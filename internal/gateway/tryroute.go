@@ -44,7 +44,7 @@ const (
 var tryNeeds = []string{"huginn.guards.write", "huginn.catalog.read", "huginn.ceilings.read", "huginn.usage.read"}
 
 // tryHeaders are the headers that decide something. A try takes no other, so that nobody writes a key into it.
-var tryHeaders = append([]string{"Odin-Policy", "Odin-Model", "Odin-Provider", "Odin-No-Fallback", "Odin-Cache"}, decidingHeaders...)
+var tryHeaders = append([]string{"Odin-Policy", "Odin-Model", "Odin-Provider", "Odin-No-Fallback", "Odin-Cache", "Odin-Run-Ceiling"}, decidingHeaders...)
 
 var tryDoors = []driver.Door{driver.DoorOpenAIChat, driver.DoorOpenAIResponses, driver.DoorEmbeddings, driver.DoorNative, driver.DoorAnthropicMessages}
 

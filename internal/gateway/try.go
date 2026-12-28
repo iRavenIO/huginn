@@ -218,7 +218,7 @@ var placesSaid = strings.Fields(`
 	arguments audio background best_of body cache_ttl candidateCount candidatecount content custom_id dimensions door
 	duration encoding_format fallbacks frequency_penalty image_config image_source image_type image_url
 	inference_geo input instructions logit_bias logprobs max_completion_tokens max_output_tokens max_tokens
-	maxoutputtokens messages metadata modalities model n odin-no-fallback odin-policy parallel_tool_calls params
+	maxoutputtokens messages metadata modalities model n odin-no-fallback odin-policy odin-run-ceiling odin-tag-run parallel_tool_calls params
 	path prediction presence_penalty prompt reasoning_effort requests resolution response_format
 	response_modalities role seconds seed server_tool service_tier speech_config speed stop store stream
 	stream_options system system_after_messages system_image temperature thinking token_input tool_call_id

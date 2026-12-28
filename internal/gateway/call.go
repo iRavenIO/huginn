@@ -103,6 +103,8 @@ type call struct {
 	// chainOnly says that the caller pins a model by the narrow right, so none outside the chain.
 	chainOnly bool
 	cache     answering
+	// runCell is the cell of the ceiling of the call's run, when it has one.
+	runCell *meterkeys.Cell
 	// failed is the error that was answered.
 	failed *errs.Error
 	// job is set for a job, whose body is read by the driver of its kind.
@@ -385,6 +387,9 @@ func (c *call) facts() rules.Input {
 // The narrow right to the same model opens odin-model alone, for a model of the chain. The tags were read with the
 // body.
 func (c *call) wish() error {
+	if err := c.ofRun(); err != nil {
+		return err
+	}
 	h := c.r.Header
 	c.noStore = noStore(h)
 	policy, model, provider, only := h.Get("Odin-Policy"), h.Get("Odin-Model"), h.Get("Odin-Provider"), h.Get("Odin-No-Fallback")
