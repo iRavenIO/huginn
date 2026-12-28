@@ -10,6 +10,7 @@ The tables of Huginn. `huginn migrate` applies them; the root package embeds the
 | `0002_file_object.sql` | where the object of a ready file is; the indexes of files |
 | `0003_job_step.sql` | how far a job is and what it reserved; the indexes of jobs |
 | `0004_ceiling_raise.sql` | the raise of a ceiling: its amount and its end |
+| `0005_job_repeat.sql` | the Idempotency-Key of a job, hashed, and one job for each |
 | `clickhouse/` | the tables of the trace store; see its README |
 
 ## Use

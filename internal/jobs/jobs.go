@@ -4,8 +4,12 @@ package jobs
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/iRavenIO/odin/pkg/authz"
@@ -42,13 +46,14 @@ const (
 // job is a row of huginn_job.
 type job struct {
 	id, name, model, provider, kind, upstream, state, step, resultFile, errorCode, plan, record string
+	sum                                                                                         string
 	owner                                                                                       owner
 	polls, cancel, cost, expires, created, finished                                             int64
 }
 
 const jobColumns = "id, user, key, name, model, provider, kind, coalesce(upstream_id, ''), state, step, " +
 	"coalesce(result_file, ''), coalesce(error_code, ''), plan, record, polls, cancel, cost, expires_at, created_at, " +
-	"coalesce(finished_at, 0)"
+	"coalesce(finished_at, 0), coalesce(repeat_sum, '')"
 
 func (s *Service) jobRows(ctx context.Context, where string, args ...any) ([]job, error) {
 	found, err := s.DB.Query(ctx, rq.Weak, rq.Stmt{SQL: "SELECT " + jobColumns + " FROM huginn_job WHERE tenant_id = ? AND " + where,
@@ -61,7 +66,7 @@ func (s *Service) jobRows(ctx context.Context, where string, args ...any) ([]job
 		var j job
 		if err := found.Scan(&j.id, &j.owner.user, &j.owner.key, &j.name, &j.model, &j.provider, &j.kind, &j.upstream,
 			&j.state, &j.step, &j.resultFile, &j.errorCode, &j.plan, &j.record, &j.polls, &j.cancel, &j.cost, &j.expires,
-			&j.created, &j.finished); err != nil {
+			&j.created, &j.finished, &j.sum); err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -97,18 +102,42 @@ func (s *Service) registerJobs(rt *authz.Router) {
 	rt.Handle("DELETE "+base+"/{id}", s.cancelJob, writing)
 }
 
-// submit takes a job through the steps of a call and starts it.
+// submit takes a job through the steps of a call and starts it. A request that is sent again under its
+// Idempotency-Key is answered with the job of the first.
 func (s *Service) submit(w http.ResponseWriter, r *http.Request) error {
 	me, err := ownerOf(credential.From(r.Context()))
+	if err != nil {
+		return err
+	}
+	again, err := repeatOf(r)
 	if err != nil {
 		return err
 	}
 	// What the provider has is written down also when the caller leaves.
 	keep := context.WithoutCancel(r.Context())
 	id, saved := ids.New(domain.PrefixJob), false
-	upstream, plan, err := s.Gateway.StartJob(w, r, id, func(p gateway.JobPlan) error {
+	var sum string
+	var before *job
+	// first looks for the job that the key already has.
+	first := func() (err error) {
+		if before, err = s.sentBefore(keep, me, again, sum); err == nil && before != nil {
+			return errRepeat
+		}
+		return err
+	}
+	upstream, plan, err := s.Gateway.StartJob(w, r, id, func(body []byte) error {
+		if again == "" {
+			return nil
+		}
+		sum = digest(body)
+		return first()
+	}, func(p gateway.JobPlan) error {
 		saved = true
-		if err := s.save(keep, id, me, p); err != nil {
+		if err := s.save(keep, id, me, again, sum, p); err != nil {
+			// Another request took the key since it was looked for.
+			if again != "" && rq.IsConstraint(err) {
+				return or(first(), errs.New("idempotency_conflict", map[string]any{"reason": "in_progress"}))
+			}
 			return err
 		}
 		// The row knows the hold now, so the hold may live as long as the job.
@@ -117,6 +146,9 @@ func (s *Service) submit(w http.ResponseWriter, r *http.Request) error {
 		}
 		return nil
 	})
+	if before != nil {
+		return httpx.JSON(w, http.StatusAccepted, before.answer())
+	}
 	if plan == nil {
 		if saved {
 			_, gone := s.exec(keep, "DELETE FROM huginn_job WHERE id = ? AND tenant_id = ?", id, s.Tenant)
@@ -152,21 +184,57 @@ func errorCode(err error) string {
 	return "internal_error"
 }
 
+// errRepeat stops a request whose job is there already.
+var errRepeat = errors.New("jobs: the request is a repeat")
+
+// repeatOf is what is kept of a request's Idempotency-Key, empty without one. An application has keys of its own.
+func repeatOf(r *http.Request) (string, error) {
+	if len(r.Header.Values("Idempotency-Key")) == 0 {
+		return "", nil
+	}
+	key := r.Header.Get("Idempotency-Key")
+	if len(key) < 1 || len(key) > 128 || strings.ContainsFunc(key, func(c rune) bool { return c < '!' || c > '~' }) {
+		return "", httpx.Invalid("Idempotency-Key")
+	}
+	var app string
+	if c := credential.From(r.Context()); c.App {
+		app = c.Client
+	}
+	return digest([]byte(app + "\n" + key)), nil
+}
+
+func digest(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// sentBefore is the job that the owner started under this key, nil when there is none.
+func (s *Service) sentBefore(ctx context.Context, me owner, again, sum string) (*job, error) {
+	rows, err := s.jobRows(ctx, "user = ? AND key = ? AND repeat_key = ?", me.user, me.key, again)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	if rows[0].sum != sum {
+		return nil, errs.New("idempotency_conflict")
+	}
+	return &rows[0], nil
+}
+
 // save writes the row before the provider is asked, and again when another provider is.
-func (s *Service) save(ctx context.Context, id string, me owner, p gateway.JobPlan) error {
+func (s *Service) save(ctx context.Context, id string, me owner, again, sum string, p gateway.JobPlan) error {
 	plan, err := json.Marshal(p)
 	if err != nil {
 		return err
 	}
 	now := s.Clock.Now()
 	_, err = s.exec(ctx, "INSERT INTO huginn_job (id, user, key, name, model, provider, route, kind, state, hold, "+
-		"hold_credits, next_poll_at, expires_at, tenant_id, created_at, updated_at, updated_by, step, plan) "+
-		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET "+
+		"hold_credits, next_poll_at, expires_at, tenant_id, created_at, updated_at, updated_by, step, plan, repeat_key, repeat_sum) "+
+		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, nullif(?, ''), nullif(?, '')) ON CONFLICT (id) DO UPDATE SET "+
 		"model = excluded.model, provider = excluded.provider, route = excluded.route, hold = excluded.hold, "+
 		"hold_credits = excluded.hold_credits, plan = excluded.plan",
 		id, me.user, me.key, p.Name, p.Model, p.Provider, p.Route, p.Kind, p.Hold, p.Held, now.Add(startLife).UnixMilli(),
 		now.Add(time.Duration(s.JobDays())*24*time.Hour).UnixMilli(), s.Tenant, now.UnixMilli(), now.UnixMilli(), me.id(),
-		starting, string(plan))
+		starting, string(plan), again, sum)
 	return err
 }
 

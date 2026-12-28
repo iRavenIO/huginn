@@ -1948,7 +1948,9 @@ paths:
   /huginn/v1/jobs:
     post:
       summary: Start a job
-      description: "Needs huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {\"requests\": [{\"custom_id\", \"params\"}]} of the Message Batches API. Kind video (provider minimax): body {\"content\", \"resolution\", \"duration\"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted)."
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
+      description: "With the header Idempotency-Key the same request from the same caller gives the job of the first, in the state it has now, also when it failed: nothing is held and no provider is asked. Another request under the key is 409 idempotency_conflict. The key holds as long as the job is kept; a request that was refused before a provider took it leaves no job and frees its key, also for a repeat that was answered with that job while it ran. Needs huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {\"requests\": [{\"custom_id\", \"params\"}]} of the Message Batches API. Kind video (provider minimax): body {\"content\", \"resolution\", \"duration\"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted)."
       requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewJob"}}}}
       responses:
         "202":
