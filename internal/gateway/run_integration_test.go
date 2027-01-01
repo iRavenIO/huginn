@@ -203,3 +203,40 @@ func TestRun_Try(t *testing.T) {
 	assert.Contains(t, string(got.Error.Details), "odin-tag-run")
 	unchanged(t, before, h.keys())
 }
+
+// A run with a credential of its own is known by it. It and the runs that it started spend from one ceiling.
+func TestRun_WithACredential(t *testing.T) {
+	h := newHarness(t, options{})
+	h.spends(20)
+	const user, service, other = "usr_01haaaaaaaaaaaaaaaaaaaaaaa", "kcl_01haaaaaaaaaaaaaaaaaaaaaaa", "kcl_01hbbbbbbbbbbbbbbbbbbbbbbb"
+	h.issuer.User(t, user, nil)
+	run := h.issuer.Run(t, user, "slr_1", map[string]any{"service": service}, "huginn.call", "huginn.ceiling.run")
+	child := h.issuer.Run(t, user, "slr_2", map[string]any{"service": service, "parent": "slr_1", "parent_grant": "rgr_01arz3ndektsv4rrffq69g5fav"},
+		"huginn.call")
+
+	status, body := h.ofRun(run, "any", "odin-run-ceiling", "1000")
+	require.Equal(t, 200, status, body)
+	status, body = h.ofRun(child, "own", "odin-run-ceiling", "100000000")
+	require.Equal(t, 403, status, "it has no right to a ceiling: "+body)
+	for range 8 {
+		if status, body = h.ofRun(child, "own"); status != 200 {
+			break
+		}
+	}
+	require.Equal(t, 429, status, body)
+	require.Contains(t, body, `"subject_kind":"run"`)
+	status, _ = h.ofRun(run, "another word")
+	require.Equal(t, 429, status)
+
+	status, body = h.ofRun(h.issuer.Run(t, user, "slr_3", map[string]any{"service": service}, "huginn.call"), "any")
+	require.Equal(t, 200, status, "another run: "+body)
+	status, body = h.ofRun(h.issuer.Run(t, user, "slr_1", map[string]any{"service": other}, "huginn.call"), "any")
+	require.Equal(t, 200, status, "the run of the same name at another service: "+body)
+	status, body = h.ofRun(h.issuer.Run(t, user, "slr_4", nil, "muninn.user"), "any")
+	require.Equal(t, 403, status, body)
+
+	h.g.calls.Wait()
+	rows := h.records()
+	require.NotEmpty(t, rows)
+	require.Equal(t, []any{user, "", service, "user_key"}, []any{rows[0]["user"], rows[0]["key"], rows[0]["client"], rows[0]["caller"]})
+}

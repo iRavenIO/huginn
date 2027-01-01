@@ -52,6 +52,14 @@ A caller with the right `huginn.ceiling.run` can bound one run of an agent: it s
 
 Ceilings raise `huginn.ceiling.warn` and `huginn.ceiling.reached`, and a route without a price `huginn.price.missing`, each with the id of the thing.
 
+## A run with a credential of its own
+
+A service that runs agents asks Heimdall for a credential for one run of one user (`POST /heimdall/v1/run-credentials`). The doors take it when it holds `huginn.call`.
+
+- The call is counted for the user, and its row of usage names the user and, as `client`, the service. A rule sees it as a key of the user (`user_key`), with the user's role, groups and attributes of now.
+- The ceiling of such a run belongs to the run itself and not to the tag `odin-tag-run`: a run and the runs that it started spend from one ceiling, whatever tag they send. To make it with `odin-run-ceiling`, the credential needs `huginn.ceiling.run`.
+- No other route of Huginn takes such a credential.
+
 ## A key that acts for a user
 
 An installation key with the scope `act_for_user` names a user in the header `odin-user`. The call is then bound to that user: the ceilings of the user and of their groups apply, the key sees the names the user sees, and rules see the user's role, groups and attributes. The role gives the key no permission. Heimdall publishes a record of each active user; without one the call is refused with `403 forbidden`. A key that names no user sees every name.

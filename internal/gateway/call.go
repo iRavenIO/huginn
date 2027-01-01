@@ -559,7 +559,8 @@ func (c *call) errorBody(e *errs.Error) []byte {
 	return out
 }
 
-// callerKind is user (a token), user_key or key.
+// callerKind is user (a token), user_key or key. A run that acts for a user counts as that user's key: it is a program, and
+// a rule about such keys holds for it too.
 func (c *call) callerKind() string {
 	switch {
 	case c.caller.Kind == credential.User:
