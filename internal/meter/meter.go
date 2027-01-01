@@ -42,6 +42,8 @@ type Service struct {
 	Queue  queue.Publisher
 	Clock  clock.Clock
 	Tenant string
+	// Frames are those of the runs. Nil, in a test only, is none.
+	Frames *Frames
 	// Database is where Huginn's tables are in the trace store. Without it nothing is read or written there.
 	Database string
 	// Zone is the zone of huginn.meter.timezone.

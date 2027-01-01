@@ -150,6 +150,7 @@ func (s *Service) RecordBatch(ctx context.Context) error {
 	}
 	var taken []jetstream.Msg
 	var rows [][]any
+	var runs []string
 	for m := range batch.Messages() {
 		r, err := s.parse(m.Data())
 		if err != nil {
@@ -157,6 +158,9 @@ func (s *Service) RecordBatch(ctx context.Context) error {
 			continue
 		}
 		taken, rows = append(taken, m), append(rows, r.values())
+		if r.Run != "" {
+			runs = append(runs, r.Run)
+		}
 	}
 	if err := s.insert(ctx, db, rows); err != nil {
 		for _, m := range taken {
@@ -167,6 +171,12 @@ func (s *Service) RecordBatch(ctx context.Context) error {
 	for _, m := range taken {
 		if err := m.Ack(); err != nil {
 			return err
+		}
+	}
+	// The usage is written. That a run lives is written with its next call, if not with this one.
+	if s.Frames != nil {
+		if err := s.Frames.called(ctx, runs, s.Clock.Now()); err != nil && ctx.Err() == nil {
+			logx.Event(ctx, "meter.run_call_not_written", logx.ErrorKind("database"))
 		}
 	}
 	return batch.Error()

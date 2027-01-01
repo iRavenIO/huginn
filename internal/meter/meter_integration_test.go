@@ -183,6 +183,7 @@ func newHarness(t *testing.T) *harness {
 	rt := authz.NewRouter(authz.Deps{Limits: httpx.Limits{Product: "t" + name, Cache: h.cache, Clock: clock.System{}},
 		BaseURL: h.issuer.Base, InstallState: func(context.Context) (string, error) { return "installed", nil },
 		Verifier: h.issuer.Verifier()})
+	h.s.Frames = h.frames(t, env, "t"+name+"_run_frame")
 	h.s.Register(rt)
 	h.public = rt.Public()
 	return h
@@ -248,6 +249,9 @@ func (h *harness) get(t *testing.T, method, path, token, body string) (int, map[
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if method == http.MethodPut {
+		r.Header.Set("Content-Type", "application/json")
 	}
 	if method == http.MethodPost {
 		r.Header.Set("Content-Type", "application/json")
@@ -479,9 +483,9 @@ func TestRebuild_RunKeepsItsCeiling(t *testing.T) {
 	require.NoError(t, h.s.Rebuild(ctx))
 	const owner, all = "usr_0000000000000000000000000a", 100
 	run := func(tag string, limit int64) (meterkeys.Cell, bool) {
-		cell, _, made, err := h.keys.Run(ctx, owner, tag, limit, false)
+		got, err := h.keys.Run(ctx, owner, tag, limit, false)
 		require.NoError(t, err)
-		return cell, made
+		return got.Cell, got.Cell.Limit > 0
 	}
 	cell, made := run("night", all)
 	require.True(t, made)
@@ -493,7 +497,7 @@ func TestRebuild_RunKeepsItsCeiling(t *testing.T) {
 	stem := strings.TrimSuffix(h.keys.ReadyKey(), "ready")
 	require.NoError(t, h.cache.Del(ctx, h.keys.ReadyKey()))
 	require.NoError(t, h.cache.Del(ctx, stem+"cell:"+cell.Name()))
-	_, _, _, err := h.keys.Run(ctx, owner, "night", 1<<40, false)
+	_, err := h.keys.Run(ctx, owner, "night", 1<<40, false)
 	require.ErrorIs(t, err, meterkeys.ErrNotReady, "no call makes another ceiling meanwhile")
 	require.NoError(t, h.s.Rebuild(ctx))
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -234,4 +235,31 @@ func TestCandidates_OpenRoutes(t *testing.T) {
 	q.Wishes.NoFallback = true
 	q.Probe = func(string) bool { return true }
 	assert.Equal(t, "c", ordered(t, i, "one", q))
+}
+
+func TestNames(t *testing.T) {
+	for pattern, yes := range map[string][]string{
+		"*/*": {"a/b", "a/b/c"}, "a/b": {"a/b"}, "a/*": {"a/b", "a/b/c"}, "*/b": {"a/b"}, "a*/b*c": {"a/b/c"}, "a/*b*": {"a/b", "a/b/c"},
+	} {
+		for _, route := range []string{"a/b", "a/b/c", "c/a"} {
+			want := slices.Contains(yes, route) || pattern == "*/*"
+			assert.Equal(t, want, Names([]string{pattern}, route), "%s and %s", pattern, route)
+		}
+	}
+	assert.False(t, Names([]string{"ab*ba/x"}, "aba/x"), "a part is not used twice")
+	assert.True(t, Names([]string{"x/y", "a/*"}, "a/b"))
+	assert.True(t, Names(nil, "a/b"))
+}
+
+func TestCandidates_Only(t *testing.T) {
+	i := world(t, "priority", 1)
+	s := shared{}
+	q := s.query()
+	q.Only = []string{"c/one", "a/o*"}
+	assert.Equal(t, "ac", ordered(t, i, "one", q))
+	q.Only = []string{"a/two"}
+	none := Candidates(i, i.ByName["one"], q)
+	assert.Empty(t, none.Candidates)
+	assert.True(t, none.Framed)
+	assert.True(t, none.Serves)
 }

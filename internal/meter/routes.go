@@ -38,6 +38,8 @@ func (s *Service) Register(rt *authz.Router) {
 	rt.Handle("POST "+base+"ceilings/{id}/raise", s.raiseCeiling, need(ceilingsWrite))
 	rt.Handle("DELETE "+base+"ceilings/{id}/raise", s.endRaise, need(ceilingsWrite))
 	rt.Handle("GET "+base+"ceilings/{id}/spending", s.spending, need(ceilingsRead))
+	rt.Handle("PUT "+base+"runs/{run}/frame", s.putFrame, need(frameRight))
+	rt.Handle("GET "+base+"runs/{run}/frame", s.getFrame, authz.Rule{Permission: frameRight, AllowUser: true})
 	for _, x := range []struct {
 		path                                  string
 		list, one, create, patch, removeRoute httpx.HandlerFunc

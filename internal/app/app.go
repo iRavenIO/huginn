@@ -469,7 +469,8 @@ func (p *program) newMeter() *metering.Service {
 	}
 	keys, _ := meterkeys.New(p.cache, clock.System{})
 	p.meter = &metering.Service{Answers: respcache.Store{Cache: p.cache}, Meter: keys, Catalog: p.catalog(), Queue: p.queue, Clock: clock.System{}, Tenant: p.tenant, Database: p.database(),
-		Zone: func() (*time.Location, error) { return domain.Zone(p.settings.Text("huginn.meter.timezone")) }}
+		Frames: &metering.Frames{DB: p.db, Tenant: p.tenant},
+		Zone:   func() (*time.Location, error) { return domain.Zone(p.settings.Text("huginn.meter.timezone")) }}
 	return p.meter
 }
 
