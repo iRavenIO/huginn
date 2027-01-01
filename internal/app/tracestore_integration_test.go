@@ -109,12 +109,12 @@ func TestMeter_TwoApplyOnce(t *testing.T) {
 	logs := first.stop(t) + second.stop(t)
 	applied := 0
 	for line := range strings.Lines(logs) {
-		if strings.Contains(line, `"migrate.clickhouse"`) && strings.Contains(line, `"count":3`) {
+		if strings.Contains(line, `"migrate.clickhouse"`) && strings.Contains(line, `"count":4`) {
 			applied++
 		}
 	}
 	require.Equal(t, 1, applied, logs)
-	require.Equal(t, [][2]string{{"1", "1"}, {"2", "1"}, {"3", "1"}},
+	require.Equal(t, [][2]string{{"1", "1"}, {"2", "1"}, {"3", "1"}, {"4", "1"}},
 		traced(t, s.trace, "SELECT toString(number), toString(count()) FROM huginn.schema_migration GROUP BY number ORDER BY number"))
 }
 
