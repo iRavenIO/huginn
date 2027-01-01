@@ -233,7 +233,7 @@ func TestMigrate_TwiceIsSame(t *testing.T) {
 
 const usageColumns = "call at tenant user groups key client caller name model provider route door rule policy tries cached " +
 	"estimated status error_code duration_ms first_byte_ms input_token cached_input_token cache_write_token output_token " +
-	"reasoning_token image audio_second video_second character request credits guard_credits saved_credits tags job stands_for refused_by"
+	"reasoning_token image audio_second video_second character request credits guard_credits saved_credits tags job stands_for refused_by run run_ceiling"
 
 func TestMigrate_ClickHouseTwice(t *testing.T) {
 	s := prepare(t)

@@ -281,7 +281,7 @@ func TestRun_ToldBack(t *testing.T) {
 	assert.Less(t, left, all-amounts.Settled)
 	_, amounts = h.runCounted(keyID(key), "one")
 	resp, answer, left = told("one", strings.Replace(chat, "hello", "forbidden", 1))
-	assert.Equal(t, 403, resp.StatusCode, answer)
+	assert.Equal(t, 400, resp.StatusCode, answer)
 	assert.Equal(t, all-amounts.Settled, left, "a refusal says it too")
 
 	resp = h.request(t.Context(), key, path, chat)
