@@ -6,6 +6,7 @@ info:
 paths:
   /huginn/v1/admin/providers:
     get:
+      operationId: listProviders
       summary: "The providers"
       responses:
         "200":
@@ -30,6 +31,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createProvider
       summary: "Make one of the providers"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -77,6 +79,7 @@ paths:
   "/huginn/v1/admin/providers/{id}":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getProvider
       summary: "One of the providers"
       responses:
         "200":
@@ -98,6 +101,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteProvider
       summary: "Remove one of the providers"
       responses:
         "204": {"description": "done, no body"}
@@ -123,6 +127,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeProvider
       summary: "Change one of the providers"
       requestBody:
         required: true
@@ -170,6 +175,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/models:
     get:
+      operationId: listModels
       summary: "The models"
       responses:
         "200":
@@ -194,6 +200,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createModel
       summary: "Make one of the models"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -238,6 +245,7 @@ paths:
   "/huginn/v1/admin/models/{id}":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getModel
       summary: "One of the models"
       responses:
         "200":
@@ -259,6 +267,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteModel
       summary: "Remove one of the models"
       responses:
         "204": {"description": "done, no body"}
@@ -284,6 +293,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeModel
       summary: "Change one of the models"
       requestBody:
         required: true
@@ -329,6 +339,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/routes:
     get:
+      operationId: listRoutes
       summary: "The routes"
       parameters:
         - {"name": "cursor", "in": "query", "required": false, "schema": {"type": "string"}}
@@ -361,6 +372,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createRoute
       summary: "Make one of the routes"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -404,6 +416,7 @@ paths:
   "/huginn/v1/admin/routes/{id}":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getRoute
       summary: "One of the routes"
       responses:
         "200":
@@ -425,6 +438,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteRoute
       summary: "Remove one of the routes"
       responses:
         "204": {"description": "done, no body"}
@@ -450,6 +464,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeRoute
       summary: "Change one of the routes"
       requestBody:
         required: true
@@ -494,6 +509,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/prices:
     get:
+      operationId: listPrices
       summary: "The prices"
       parameters:
         - {"name": "cursor", "in": "query", "required": false, "schema": {"type": "string"}}
@@ -526,6 +542,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createPrice
       summary: "Make one of the prices"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -570,6 +587,7 @@ paths:
   "/huginn/v1/admin/prices/{id}":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getPrice
       summary: "One of the prices"
       responses:
         "200":
@@ -591,6 +609,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deletePrice
       summary: "Remove one of the prices"
       responses:
         "204": {"description": "done, no body"}
@@ -617,6 +636,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/names:
     get:
+      operationId: listNames
       summary: "The names"
       responses:
         "200":
@@ -641,6 +661,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createName
       summary: "Make one of the names"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -695,6 +716,7 @@ paths:
   "/huginn/v1/admin/names/{id}":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getName
       summary: "One of the names"
       responses:
         "200":
@@ -716,6 +738,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteName
       summary: "Remove one of the names"
       responses:
         "204": {"description": "done, no body"}
@@ -741,6 +764,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeName
       summary: "Change one of the names"
       requestBody:
         required: true
@@ -796,6 +820,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/rules:
     get:
+      operationId: listRules
       summary: "The rules, in the order of their positions"
       responses:
         "200":
@@ -814,6 +839,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createRule
       summary: "Make a rule; it takes the last position"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -846,6 +872,7 @@ paths:
   /huginn/v1/admin/rules/{id}:
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getRule
       summary: "One rule"
       responses:
         "200":
@@ -867,6 +894,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeRule
       summary: "Change a rule"
       requestBody:
         required: true
@@ -897,6 +925,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteRule
       summary: "Delete a rule; the positions of the others are written anew"
       responses:
         "204":
@@ -921,6 +950,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/rules/order:
     post:
+      operationId: orderRules
       summary: "Put the rules in a new order, as positions 10, 20, 30"
       requestBody:
         required: true
@@ -949,6 +979,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/calls/try:
     post:
+      operationId: tryCalls
       summary: "What the gateway would do with a whole call, step by step: the rule that matches, what the guards find, the limits and ceilings that apply, and which provider would be asked first. No provider is asked, nothing is counted, nothing is saved. It is of this moment: a counter may fill before the real call. For a signed-in member with huginn.guards.write, huginn.catalog.read, huginn.ceilings.read and huginn.usage.read, no key and no other application; the try is recorded without the body. At most 20 a minute for a member and 2 at once, and 4 at once for all; the body must arrive within 20 seconds."
       requestBody:
         required: true
@@ -1003,6 +1034,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/rules/try-past:
     post:
+      operationId: tryPastRules
       summary: "What a rule would do with past calls. It is not saved and changes nothing. For a signed-in member with huginn.names.write who also holds saga.content.read, no key and no other application; the look is recorded. At most 4 a minute for a member, both tries on past calls together."
       requestBody:
         required: true
@@ -1034,6 +1066,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/rules/try:
     post:
+      operationId: tryRules
       summary: "What the rules that are on would do with a call; nothing is written"
       requestBody:
         required: true
@@ -1059,6 +1092,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/guards:
     get:
+      operationId: listGuards
       summary: "The guards, in the order of their positions"
       responses:
         "200":
@@ -1077,6 +1111,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createGuard
       summary: "Make a guard; it takes the last position"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -1109,6 +1144,7 @@ paths:
   /huginn/v1/admin/guards/{id}:
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getGuard
       summary: "One guard"
       responses:
         "200":
@@ -1130,6 +1166,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeGuard
       summary: "Change a guard"
       requestBody:
         required: true
@@ -1160,6 +1197,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteGuard
       summary: "Delete a guard; the positions of the others are written anew"
       responses:
         "204":
@@ -1184,6 +1222,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/guards/order:
     post:
+      operationId: orderGuards
       summary: "Put the guards in a new order, as positions 10, 20, 30"
       requestBody:
         required: true
@@ -1212,6 +1251,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/guards/try-past:
     post:
+      operationId: tryPastGuards
       summary: "What a guard would do with past calls. A model guard sends a text only as the enabled mask guards before it leave it. It asks its model only when `ceiling_credits` is given: without it the calls are counted as not tried (model_guard) and `cost.most_credits` says the most the try can cost, which the member agrees to by sending the try again with a ceiling. No request is begun when less time is left than the slowest one so far took; those calls are counted as `time`. Requests are never held or sent past the ceiling; calls left out for it are counted as `ceiling` and for a model that did not answer as `model_failed`. Each request is a call of the member (huginn.call), recorded with the door guard and the policy trial; no text is kept. A member stops the try by ending the request, and nothing runs again by itself. It is not saved and changes nothing. For a signed-in member with huginn.guards.write who also holds saga.content.read, no key and no other application; the look is recorded. At most 4 a minute for a member, both tries on past calls together."
       requestBody:
         required: true
@@ -1247,6 +1287,7 @@ paths:
   /huginn/v1/admin/guards/{id}/try:
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     post:
+      operationId: tryGuard
       summary: "What a guard says of a text; the text is not stored or logged. A model guard asks its model: it needs huginn.guards.write, costs what it uses and is limited to 10 a minute per member"
       requestBody:
         required: true
@@ -1281,6 +1322,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/health:
     get:
+      operationId: getHealth
       summary: "Each route's state and numbers, as the gateway copies share them, in the order of the catalogue"
       responses:
         "200":
@@ -1323,6 +1365,7 @@ paths:
   "/huginn/v1/admin/providers/{id}/test":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     post:
+      operationId: testProvider
       summary: "One small call to a provider, also a switched off one; at most 8 output tokens and 15 seconds, at most 10 a minute per member; it is paid for and counts nothing in health"
       requestBody:
         required: true
@@ -1354,6 +1397,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/admin/drivers:
     get:
+      operationId: listDrivers
       summary: "The drivers"
       responses:
         "200":
@@ -1380,6 +1424,7 @@ paths:
   "/huginn/v1/admin/providers/{id}/models":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     post:
+      operationId: createProviderModel
       summary: "Make a model, a route and the list prices for each upstream model"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -1427,6 +1472,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/ceilings:
     get:
+      operationId: listCeilings
       summary: "The ceilings"
       responses:
         "200":
@@ -1451,6 +1497,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createCeiling
       summary: "Make one of the ceilings"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -1494,6 +1541,7 @@ paths:
   "/huginn/v1/ceilings/{id}":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getCeiling
       summary: "One of the ceilings"
       responses:
         "200":
@@ -1515,6 +1563,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteCeiling
       summary: "Remove one of the ceilings"
       responses:
         "204": {"description": "done, no body"}
@@ -1540,6 +1589,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeCeiling
       summary: "Change one of the ceilings"
       requestBody:
         required: true
@@ -1582,6 +1632,7 @@ paths:
   "/huginn/v1/ceilings/{id}/raise":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     post:
+      operationId: raiseCeiling
       summary: "Raise the limit until a time (higher than limit_credits, later than now, at most 31 days away); a second raise replaces the first"
       requestBody:
         required: true
@@ -1621,6 +1672,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteCeilingRaise
       summary: "End the raise now; a ceiling with none stays as it is"
       responses:
         "200":
@@ -1650,6 +1702,7 @@ paths:
   "/huginn/v1/ceilings/{id}/spending":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getCeilingSpending
       summary: "Who filled the ceiling in its present window"
       description: "subject_id names the subject of a default and is not allowed for any other ceiling. spending is there for a caller with huginn.usage.read while the trace store answers; else it is null and unavailable says why."
       parameters:
@@ -1698,6 +1751,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/limits:
     get:
+      operationId: listLimits
       summary: "The limits"
       responses:
         "200":
@@ -1722,6 +1776,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     post:
+      operationId: createLimit
       summary: "Make one of the limits"
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -1764,6 +1819,7 @@ paths:
   "/huginn/v1/limits/{id}":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
+      operationId: getLimit
       summary: "One of the limits"
       responses:
         "200":
@@ -1785,6 +1841,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteLimit
       summary: "Remove one of the limits"
       responses:
         "204": {"description": "done, no body"}
@@ -1810,6 +1867,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     patch:
+      operationId: changeLimit
       summary: "Change one of the limits"
       requestBody:
         required: true
@@ -1851,6 +1909,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/usage:
     get:
+      operationId: getUsage
       summary: "Sums of usage"
       parameters:
         - {"name": "from", "in": "query", "required": false, "schema": {"type": "string"}}
@@ -1899,6 +1958,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/usage/calls:
     get:
+      operationId: listUsageCalls
       summary: "The records of usage, newest first"
       parameters:
         - {"name": "from", "in": "query", "required": false, "schema": {"type": "string"}}
@@ -1947,6 +2007,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/jobs:
     post:
+      operationId: createJob
       summary: Start a job
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
@@ -1962,6 +2023,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     get:
+      operationId: listJobs
       summary: The caller's jobs
       description: "The newest 100: the caller's own, or with huginn.jobs.read everybody's."
       responses:
@@ -1977,6 +2039,7 @@ paths:
     parameters:
       - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
     get:
+      operationId: getJob
       summary: One job
       description: "For its owner or with huginn.jobs.read. Another's job is 404 job_not_found. The result file is read at /huginn/v1/files by the owner only."
       responses:
@@ -1989,6 +2052,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteJob
       summary: Cancel a job
       description: "The owner only. The provider is asked to cancel where it takes that; a job it does not cancel goes on, ends as the provider says and is counted."
       responses:
@@ -1998,6 +2062,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/files:
     post:
+      operationId: createFile
       summary: Open a file and get the address to upload it to
       description: "Needs huginn.jobs.write, or a signed-in user. PUT the bytes to upload.url with upload.headers within 15 minutes; the address takes exactly that length and media type. Then call complete. 413 file_too_large; 429 rate_limited when the owner has as many open uploads as huginn.files.max_open_uploads; 413 space_full when the owner's files, open ones included, would pass huginn.files.max_total_mb."
       requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewFile"}}}}
@@ -2014,6 +2079,7 @@ paths:
     parameters:
       - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
     get:
+      operationId: getFile
       summary: One file
       description: "The facts of a file, for its owner or with huginn.jobs.read. Another's file is 404 file_not_found."
       responses:
@@ -2026,6 +2092,7 @@ paths:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
     delete:
+      operationId: deleteFile
       summary: Remove a file
       description: "The owner only."
       responses:
@@ -2037,6 +2104,7 @@ paths:
     parameters:
       - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
     post:
+      operationId: completeFile
       summary: Take what was uploaded as the file
       description: "The owner only; may be repeated. 400 invalid_request with details.field upload when nothing was uploaded, bytes when the size differs."
       requestBody: {"required": false, "content": {"application/json": {"schema": {"type": "object"}}}}
@@ -2053,6 +2121,7 @@ paths:
     parameters:
       - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
     get:
+      operationId: getFileContent
       summary: An address to fetch the file
       description: "The owner only: huginn.jobs.read shows facts, never content. Another's file is 404 file_not_found. The address lives 5 minutes and answers as an attachment of the recorded media type."
       responses:
@@ -2066,6 +2135,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/usage/me:
     get:
+      operationId: getMyUsage
       summary: "The caller's own usage and ceilings"
       parameters:
         - {"name": "from", "in": "query", "required": false, "schema": {"type": "string"}}
@@ -2103,6 +2173,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/ceilings/state:
     get:
+      operationId: getCeilingsState
       summary: "What each cell has counted"
       parameters:
         - {"name": "subject_kind", "in": "query", "required": false, "schema": {"type": "string"}}
@@ -2134,6 +2205,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   /huginn/v1/chat/completions:
     post:
+      operationId: createChatCompletion
       summary: "Chat completions (OpenAI form)"
       parameters:
         - {"name": "X-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}}
@@ -2210,6 +2282,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/responses:
     post:
+      operationId: createResponse
       summary: "Responses (OpenAI form)"
       parameters:
         - {"name": "X-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}}
@@ -2282,6 +2355,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/messages:
     post:
+      operationId: createMessage
       summary: "Messages (Anthropic form); an error has the shape of that form"
       parameters:
         - {"name": "X-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}}
@@ -2353,6 +2427,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/embeddings:
     post:
+      operationId: createEmbedding
       summary: "Embeddings (OpenAI form)"
       parameters:
         - {"name": "X-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}}
@@ -2419,6 +2494,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   "/huginn/p/{driver}/{path}":
     post:
+      operationId: callProvider
       summary: "A provider's own route"
       parameters:
         - {"name": "driver", "in": "path", "required": true, "schema": {"type": "string"}}
@@ -2487,6 +2563,7 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/models:
     get:
+      operationId: listUsableModels
       summary: "The names this caller can use"
       responses:
         "200":
