@@ -37,7 +37,7 @@ func TestOpenAPI_BodiesWhereRead(t *testing.T) {
 	require.NoError(t, err)
 	for path, item := range doc.Paths.Map() {
 		for method, op := range item.Operations() {
-			reads := method == "POST" || method == "PATCH"
+			reads := method == "POST" || method == "PATCH" || method == "PUT"
 			require.Equal(t, reads, op.RequestBody != nil, "%s %s", method, path)
 			if method != "DELETE" {
 				require.NotNil(t, op.Responses, "%s %s", method, path)

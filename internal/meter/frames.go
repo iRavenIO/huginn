@@ -259,20 +259,19 @@ type frameBody struct {
 // putFrame fixes the frame of a run. The first one holds. It is for the service that began the run: its key client and the
 // id of the run name the run together, as in the credential of the run.
 func (s *Service) putFrame(w http.ResponseWriter, r *http.Request) error {
-	caller := credential.From(r.Context())
-	if caller.Kind != credential.Key || caller.Client == "" {
-		return errs.New("forbidden", map[string]any{"reason": "no_key_client"})
-	}
 	run := r.PathValue("run")
-	if !ofHeimdall.MatchString(run) {
-		return httpx.Invalid("run")
-	}
 	var in frameBody
 	if err := httpx.Decode(r, &in, maxBody); err != nil {
 		return err
 	}
+	caller := credential.From(r.Context())
+	if caller.Kind != credential.Key || caller.Client == "" {
+		return errs.New("forbidden", map[string]any{"reason": "no_key_client"})
+	}
 	// A bound that is not kept is never taken.
 	switch {
+	case !ofHeimdall.MatchString(run):
+		return httpx.Invalid("run")
 	case in.Calls != nil:
 		return httpx.Invalid("calls")
 	case in.Need != nil:
