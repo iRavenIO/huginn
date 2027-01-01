@@ -223,8 +223,8 @@ func (g *Gateway) transportFor(allow, plain bool) *http.Transport {
 	return t
 }
 
-// doorRule is who may call: a signed-in user, or a key with the scope huginn.call.
-var doorRule = authz.Rule{AllowUser: true, Permission: scope, UserScope: scope}
+// doorRule is who may call: a signed-in user, a key with the scope huginn.call, or a run of a user with that scope.
+var doorRule = authz.Rule{AllowUser: true, Permission: scope, UserScope: scope, Run: true}
 
 // Register adds the doors. A script of an application calls them, so each is open to the origins that the
 // clients list; no other route of Huginn is.
