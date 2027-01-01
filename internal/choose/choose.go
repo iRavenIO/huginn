@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/iRavenIO/huginn/internal/catalog"
@@ -54,6 +55,8 @@ type Query struct {
 	Requests []driver.Usage
 	Wishes   Wishes
 	Stream   bool
+	// Only are patterns of <provider>/<model>, with * for any text. Without one every route may serve.
+	Only []string
 
 	// What is shared between the copies. Each may be nil: every route is then healthy, nothing is served yet
 	// and nothing is drawn.
@@ -68,13 +71,14 @@ type Query struct {
 
 // Result is the ordered list. Serves is false when no model of the name can serve the door at all. Unpriced
 // says that a route was left out only for a missing price, NoPrice names the models of such routes, and Busy
-// that one was left out only for its provider's limits.
+// that one was left out only for its provider's limits. Framed says that one was left out because no pattern of Only names it.
 type Result struct {
 	Candidates []Candidate
 	Serves     bool
 	Unpriced   bool
 	NoPrice    []string
 	Busy       bool
+	Framed     bool
 }
 
 // Asker is what of a caller decides whether a model's slug may be asked for.
@@ -244,6 +248,25 @@ func Candidates(i *catalog.Index, name *domain.DocName, q Query) Result {
 	return out
 }
 
+// Names says whether a pattern of the list names the route, or whether there is no pattern. * stands for any text, also an
+// empty one.
+func Names(only []string, route string) bool {
+	return len(only) == 0 || slices.ContainsFunc(only, func(p string) bool {
+		parts := strings.Split(p, "*")
+		rest, ok := strings.CutPrefix(route, parts[0])
+		if len(parts) == 1 {
+			return ok && rest == ""
+		}
+		for _, part := range parts[1 : len(parts)-1] {
+			if !ok {
+				return false
+			}
+			_, rest, ok = strings.Cut(rest, part)
+		}
+		return ok && strings.HasSuffix(rest, parts[len(parts)-1])
+	})
+}
+
 // usable are the routes of a model that could serve the call now, each with its one candidate.
 func usable(i *catalog.Index, m *domain.DocModel, policy string, q Query, out *Result) []ranked {
 	var routes []ranked
@@ -265,6 +288,10 @@ func usable(i *catalog.Index, m *domain.DocModel, policy string, q Query, out *R
 		}
 		out.Serves = true
 		if q.Wishes.Model != "" && m.Slug != q.Wishes.Model || q.Wishes.Provider != "" && p.Name != q.Wishes.Provider {
+			continue
+		}
+		if !Names(q.Only, p.Name+"/"+m.Slug) {
+			out.Framed = true
 			continue
 		}
 		var state health.State

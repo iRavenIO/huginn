@@ -1699,6 +1699,77 @@ paths:
         default:
           description: "any other error, in the same form"
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+  "/huginn/v1/runs/{run}/frame":
+    parameters: [{"name": "run", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}, "description": "the id that the service gave the run at Heimdall"}]
+    put:
+      operationId: putRunFrame
+      summary: "Fix what a run and the runs that it starts may use"
+      description: "For the service that begins the run, with a key that belongs to its key client and has the scope huginn.ceiling.run. Send it before the run makes its first call: what a run did before is not counted. The first frame holds. The same one again is answered with 200, and another one is refused. The frame of a run that another run started is not read. It goes 30 days after the last call of the run."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                credits: {"type": "integer", "format": "int64", "minimum": 1, "maximum": 4503599627370496, "description": "the most that all calls of these runs may cost. Absent: no ceiling."}
+                only: {"type": "array", "maxItems": 32, "items": {"type": "string", "pattern": "^[A-Za-z0-9._:@*-]{1,128}/[A-Za-z0-9._:/@*-]{1,128}$"}, "description": "patterns of <name of the provider>/<slug of the model>, with * for any text. A route that none names does not serve these runs. Empty or absent: every route may."}
+                calls: {"description": "not taken yet: refused with invalid_request"}
+                need: {"description": "not taken yet: refused with invalid_request"}
+              additionalProperties: false
+      responses:
+        "200":
+          description: "the same frame is there already"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/RunFrame"}}}
+        "201":
+          description: "the frame is fixed"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/RunFrame"}}}
+        "400":
+          description: "invalid_request (details.field)"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "401":
+          description: "unauthenticated, invalid_token"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "403":
+          description: "forbidden. details.reason is no_key_client for a caller that is no key of a key client."
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "409":
+          description: "frame_fixed: the run has another frame"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "503":
+          description: "store_unavailable; meter_unavailable: send the same again before the run starts"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        default:
+          description: "any other error, in the same form"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+    get:
+      operationId: getRunFrame
+      summary: "The frame of a run, and what it has spent"
+      description: "For a caller with huginn.ceiling.run, and for a user for whom the run has made a call. Anyone else gets 404."
+      parameters:
+        - {"name": "service", "in": "query", "required": false, "schema": {"type": "string"}, "description": "the key client of the service that began the run. A key names its own without it. It is needed where two services have a run of this id."}
+      responses:
+        "200":
+          description: "success"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/RunFrameState"}}}
+        "400":
+          description: "invalid_request (details.field)"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "401":
+          description: "unauthenticated, invalid_token"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "403":
+          description: "forbidden"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "404":
+          description: "not_found"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "503":
+          description: "store_unavailable, meter_unavailable"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        default:
+          description: "any other error, in the same form"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
   "/huginn/v1/ceilings/{id}/spending":
     parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
     get:
@@ -2611,6 +2682,40 @@ components:
     RunLeft: {"description": "sent with Odin-Run-Ceiling-In-Force: the ceiling less what the run has spent and what its calls hold, this one included, as it was before the body", "schema": {"type": "integer", "format": "int64"}}
   securitySchemes: {"bearer": {"type": "http", "scheme": "bearer", "description": "A user's access token or a key. Another application that signed a user in needs the scope huginn.call and reaches the gateway and usage/me only."}}
   schemas:
+    RunFrame:
+      type: "object"
+      properties:
+        run: {"type": "string"}
+        service: {"type": "string"}
+        credits: {"type": ["integer", "null"], "format": "int64", "description": "null without a ceiling"}
+        only: {"type": "array", "items": {"type": "string"}}
+        created_at: {"type": "string", "format": "date-time"}
+      additionalProperties: false
+      required: ["run", "service", "credits", "only", "created_at"]
+    RunFrameState:
+      type: "object"
+      properties:
+        run: {"type": "string"}
+        service: {"type": "string"}
+        credits: {"type": ["integer", "null"], "format": "int64", "description": "null without a ceiling"}
+        only: {"type": "array", "items": {"type": "string"}}
+        created_at: {"type": "string", "format": "date-time"}
+        spent_credits: {"type": ["integer", "null"], "format": "int64"}
+        held_credits: {"type": ["integer", "null"], "format": "int64", "description": "what its running calls hold; null without a ceiling"}
+        calls: {"type": ["integer", "null"], "format": "int64", "description": "without those that were refused"}
+        by_model:
+          type: ["array", "null"]
+          items:
+            type: "object"
+            properties:
+              id: {"type": "string"}
+              credits: {"type": "integer", "format": "int64"}
+              calls: {"type": "integer", "format": "int64"}
+            additionalProperties: false
+            required: ["id", "credits", "calls"]
+        unavailable: {"type": "string", "enum": ["trace_store"], "description": "there while the records of usage cannot be read: what comes from them is null"}
+      additionalProperties: false
+      required: ["run", "service", "credits", "only", "created_at", "spent_credits", "held_credits", "calls", "by_model"]
     NewFile:
       type: object
       additionalProperties: false

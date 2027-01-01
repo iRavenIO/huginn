@@ -64,6 +64,21 @@ A service that runs agents asks Heimdall for a credential for one run of one use
 - The ceiling of such a run belongs to the run itself and not to the tag `odin-tag-run`: a run and the runs that it started spend from one ceiling, whatever tag they send. To make it with `odin-run-ceiling`, the credential needs `huginn.ceiling.run`.
 - No other route of Huginn takes such a credential.
 
+### The frame of a run
+
+The service that begins a run can fix what the run may use, and the run cannot change it. It sends `PUT /huginn/v1/runs/{run}/frame` before the run starts, with a key that has the scope `huginn.ceiling.run` and belongs to the key client with which it asked Heimdall for the credential:
+
+```json
+{ "credits": 50000, "only": ["anthropic/*", "local/*"] }
+```
+
+- **It holds for the run and for every run that it started.** They share `credits`, and no route serves them that `only` does not name. A pattern is `<name of the provider>/<slug of the model>`, and `*` stands for any text. When no route is left, the call is refused with `503 model_unavailable`, `details.reason: "frame"`.
+- **The first frame holds.** The same one again gets `200`, and another one `409 frame_fixed`. So does a call that sends `odin-run-ceiling` with another amount than the frame has.
+- **It outlives the cache.** It stands in the database and goes 30 days after the last call of the run.
+- `GET` on the same address tells the frame, what is spent and held, and the cost of each model. The user of the run may read it too.
+
+A run without a frame is bounded by the header `odin-run-ceiling`, as above, or not at all. Whoever wants no run without a frame gives its credential no `huginn.ceiling.run`.
+
 ## A key that acts for a user
 
 An installation key with the scope `act_for_user` names a user in the header `odin-user`. The call is then bound to that user: the ceilings of the user and of their groups apply, the key sees the names the user sees, and rules see the user's role, groups and attributes. The role gives the key no permission. Heimdall publishes a record of each active user; without one the call is refused with `403 forbidden`. A key that names no user sees every name.

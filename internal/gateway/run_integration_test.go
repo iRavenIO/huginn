@@ -16,6 +16,7 @@ import (
 
 	"github.com/iRavenIO/huginn/internal/driver/fake"
 	"github.com/iRavenIO/huginn/internal/meterkeys"
+	"github.com/iRavenIO/odin/pkg/credential"
 )
 
 const runPrompt = `{"model":"house","prompt":"a","max_tokens":50,"n":4}`
@@ -35,9 +36,10 @@ func (h *harness) spends(n int) {
 func (h *harness) runCounted(owner, tag string) (meterkeys.Cell, meterkeys.Amounts) {
 	h.t.Helper()
 	h.g.calls.Wait()
-	cell, _, ok, err := h.meter.Run(h.t.Context(), owner, tag, 0, true)
+	run, err := h.meter.Run(h.t.Context(), owner, tag, 0, true)
 	require.NoError(h.t, err)
-	require.True(h.t, ok)
+	cell := run.Cell
+	require.Positive(h.t, cell.Limit)
 	amounts, err := h.meter.State(h.t.Context(), []meterkeys.Cell{cell})
 	require.NoError(h.t, err)
 	return cell, amounts[0]
@@ -87,7 +89,7 @@ func TestRun_FourAtOnce(t *testing.T) {
 		h.a.Script(fake.Answer{Wait: release, Body: `{"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":200}}`})
 	}
 	// The ceiling is there before the four, so that none of them is the first.
-	_, _, made, err := h.meter.Run(t.Context(), keyID(key), "one", 700, false)
+	_, made, err := capped(h.meter.Run(t.Context(), keyID(key), "one", 700, false))
 	require.NoError(t, err)
 	require.True(t, made)
 	var done sync.WaitGroup
@@ -155,18 +157,18 @@ func TestRun_Header(t *testing.T) {
 
 func TestRun_CellLastsADayAfterTheLastCall(t *testing.T) {
 	h := newHarness(t, options{})
-	cell, _, made, err := h.meter.Run(t.Context(), "usr_x", "kept", 10, false)
+	cell, made, err := capped(h.meter.Run(t.Context(), "usr_x", "kept", 10, false))
 	require.NoError(t, err)
 	require.True(t, made)
 	assert.WithinDuration(t, time.Now().Add(meterkeys.RunLife), cell.ResetsAt, time.Minute)
-	cell, _, made, err = h.meter.Run(t.Context(), "usr_x", "kept", 20, false)
+	cell, made, err = capped(h.meter.Run(t.Context(), "usr_x", "kept", 20, false))
 	require.NoError(t, err)
 	require.True(t, made)
 	assert.Equal(t, int64(10), cell.Limit, "the first holds")
-	_, _, made, err = h.meter.Run(t.Context(), "usr_x", "looked", 20, true)
+	_, made, err = capped(h.meter.Run(t.Context(), "usr_x", "looked", 20, true))
 	require.NoError(t, err)
 	assert.True(t, made, "a look tells what a call would be held in")
-	_, _, made, err = h.meter.Run(t.Context(), "usr_x", "looked", 0, false)
+	_, made, err = capped(h.meter.Run(t.Context(), "usr_x", "looked", 0, false))
 	require.NoError(t, err)
 	assert.False(t, made, "a look writes nothing")
 }
@@ -176,7 +178,7 @@ func TestRun_Try(t *testing.T) {
 	x := h.trier()
 	const tags = `"tags":{"run":"tried"}`
 	user := h.user(t, nil)
-	_, _, made, err := h.meter.Run(t.Context(), user, "tried", 3, false)
+	_, made, err := capped(h.meter.Run(t.Context(), user, "tried", 3, false))
 	require.NoError(t, err)
 	require.True(t, made)
 	mine := `{"kind":"user","user":"` + user + `"}`
@@ -207,6 +209,11 @@ func TestRun_Try(t *testing.T) {
 	got = x.try(asking(chat, right, header("3")))
 	assert.Contains(t, string(got.Error.Details), "odin-tag-run")
 	unchanged(t, before, h.keys())
+}
+
+// capped gives the cell of a run and whether it has a ceiling.
+func capped(run meterkeys.RunState, err error) (meterkeys.Cell, bool, error) {
+	return run.Cell, run.Cell.Limit > 0, err
 }
 
 // A run with a credential of its own is known by it. It and the runs that it started spend from one ceiling.
@@ -319,4 +326,102 @@ func TestRun_AGuardsCallCounts(t *testing.T) {
 	}
 	assert.Positive(t, judging)
 	assert.EqualValues(t, spent+judging, amounts.Settled)
+}
+
+// What the service that began a run has fixed for it holds for the run and for every run that it started.
+func TestRun_WithAFrame(t *testing.T) {
+	h := newHarness(t, options{})
+	const user, service = "usr_01haaaaaaaaaaaaaaaaaaaaaaa", "kcl_01haaaaaaaaaaaaaaaaaaaaaaa"
+	h.issuer.User(t, user, nil)
+	of := func(run string, scopes ...string) string {
+		return h.issuer.Run(t, user, run, map[string]any{"service": service}, append(scopes, "huginn.call")...)
+	}
+	child := func(run string) string {
+		return h.issuer.Run(t, user, run, map[string]any{"service": service, "parent": "slr_1", "parent_grant": "rgr_01arz3ndektsv4rrffq69g5fav"}, "huginn.call")
+	}
+	frame := func(run string, f meterkeys.Frame) {
+		require.NoError(t, h.meter.SetFrame(t.Context(), meterkeys.RunID(meterkeys.OfService(service, run)), f))
+	}
+
+	held := func(run string) int64 {
+		got, err := h.meter.Run(t.Context(), credential.Run, service+"\x00"+run, 0, true)
+		require.NoError(t, err)
+		amounts, err := h.meter.State(t.Context(), []meterkeys.Cell{got.Cell})
+		require.NoError(t, err)
+		return amounts[0].Held
+	}
+	first, release := make(chan struct{}), make(chan struct{})
+	h.a.Script(fake.Answer{Wait: first, Body: `{"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":200}}`})
+	for range 10 {
+		h.a.Script(fake.Answer{Wait: release, Body: `{"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":200}}`})
+	}
+
+	// What one call holds.
+	frame("slr_0", meterkeys.Frame{Credits: 1 << 30})
+	var done sync.WaitGroup
+	done.Go(func() { h.ofRun(of("slr_0"), "any") })
+	for len(h.a.Asked()) == 0 && t.Context().Err() == nil {
+		runtime.Gosched()
+	}
+	one := held("slr_0")
+	close(first)
+	done.Wait()
+	require.Positive(t, one)
+
+	// Ten lines at once from a run and two children, each of which holds a fifth of the ceiling: five pass.
+	frame("slr_1", meterkeys.Frame{Credits: 5 * one})
+	frame("slr_2", meterkeys.Frame{Credits: 1 << 30}) // that of a child counts for nothing
+	lines := []string{of("slr_1"), child("slr_2"), child("slr_3")}
+	var mu sync.Mutex
+	statuses := map[int]int{}
+	for n := range 10 {
+		done.Go(func() {
+			status, _ := h.ofRun(lines[n%3], "any")
+			mu.Lock()
+			statuses[status]++
+			mu.Unlock()
+		})
+	}
+	for t.Context().Err() == nil {
+		mu.Lock()
+		refused := statuses[429]
+		mu.Unlock()
+		if len(h.a.Asked())-1+refused == 10 {
+			break
+		}
+		runtime.Gosched()
+	}
+	close(release)
+	done.Wait()
+	require.Equal(t, map[int]int{200: 5, 429: 5}, statuses)
+
+	// The header is served with the amount of the frame alone.
+	h.spends(1)
+	status, body := h.ofRun(of("slr_0", "huginn.ceiling.run"), "any", "odin-run-ceiling", strconv.Itoa(1<<30))
+	require.Equal(t, 200, status, body)
+	status, body = h.ofRun(of("slr_0", "huginn.ceiling.run"), "any", "odin-run-ceiling", "5")
+	require.Equal(t, 409, status, body)
+	require.Contains(t, body, "frame_fixed")
+
+	// Only the routes of the frame serve, and without one left the answer says why.
+	frame("slr_5", meterkeys.Frame{Only: []string{"beta/*"}})
+	before := len(h.b.Asked())
+	h.b.Script(fake.Answer{Body: `{"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":2}}`})
+	status, body = h.ofRun(of("slr_5"), "any")
+	require.Equal(t, 200, status, body)
+	require.Len(t, h.b.Asked(), before+1)
+	frame("slr_6", meterkeys.Frame{Only: []string{"gamma/*"}})
+	status, body = h.ofRun(of("slr_6"), "any")
+	require.Equal(t, 503, status, body)
+	require.Contains(t, body, `"reason":"frame"`)
+
+	h.g.calls.Wait()
+	found := false
+	for _, row := range h.records() {
+		if row["run"] == meterkeys.RunID(credential.Run, service+"\x00slr_5") {
+			found = true
+			require.EqualValues(t, 0, row["run_ceiling"])
+		}
+	}
+	require.True(t, found, "the record of a run without a ceiling names it too")
 }

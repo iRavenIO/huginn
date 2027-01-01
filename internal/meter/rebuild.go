@@ -120,7 +120,7 @@ func (s *Service) compareHourly(ctx context.Context) error {
 	if err != nil || !ok {
 		return err
 	}
-	return s.Compare(ctx)
+	return errors.Join(s.endFrames(ctx), s.Compare(ctx))
 }
 
 // Compare writes the sums of what was used into cells that differ, and publishes each difference.
@@ -170,6 +170,14 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 	token := ids.New("cpy")
 	if err := s.Meter.Mark(ctx, token); err != nil {
 		return nil, err
+	}
+
+	// A frame that the gateways do not see would be no bound, so they all go to the cache before it is ready.
+	var frames map[string]frame
+	if rebuild {
+		if frames, err = s.publishFrames(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	// The ceilings and budgets: which subjects have a cell, and for which windows.
@@ -283,7 +291,12 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 			return out, nil, nil
 		}
 		runs, err := s.runsSpent(ctx, db, table, queued, skip, now)
-		return out, runs, err
+		if err != nil {
+			return nil, nil, err
+		}
+		runs = slices.DeleteFunc(runs, func(c meterkeys.Correction) bool { return frames[c.Cell.ID].id != "" })
+		more, err := s.framesSpent(ctx, db, table, frames, queued, skip)
+		return out, append(runs, more...), err
 	}
 	cells := func(used map[string]map[subject]int64) (out []meterkeys.Cell, sums []int64) {
 		for window, subjects := range used {

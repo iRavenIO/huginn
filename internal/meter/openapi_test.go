@@ -12,4 +12,5 @@ func TestOpenAPI_BodiesAreTheTypes(t *testing.T) {
 	apitest.Fields(t, "PATCH", "/huginn/v1/ceilings/x", ceilingBody{}, "subject_kind", "subject_id", "window")
 	apitest.Fields(t, "POST", "/huginn/v1/limits", limitBody{}, "version")
 	apitest.Fields(t, "PATCH", "/huginn/v1/limits/x", limitBody{}, "subject_kind", "subject_id")
+	apitest.Fields(t, "PUT", "/huginn/v1/runs/x/frame", frameBody{})
 }

@@ -19,6 +19,7 @@ func init() {
 	errs.Register("rule_refused", 403, "A rule refused the call.")
 	errs.Register("override_not_allowed", 403, "The caller may not choose the route.")
 	errs.Register("body_too_large", 413, "The request is too large.")
+	errs.Register("frame_fixed", 409, "The frame of this run is fixed, and it is another one.")
 	errs.Register("in_use", 409, "This is still used by something else.")
 	errs.Register("catalogue_invalid", 400, "The change would leave the catalogue inconsistent.")
 }
