@@ -1,6 +1,7 @@
 -- KEYS: ready, holds, gw set, hold, done, cells...
 -- ARGV: hold id, amount, now, ttl, gwi, call, mode ("take" holds, "look" only tells), then for each cell its limit
 -- and its life in ms.
+-- Returns {1, what is counted in each cell}, or {0, the number of the cell that refuses, what is counted in each}.
 if #KEYS < 5 or #ARGV ~= 7 + 2 * (#KEYS - 5) then fail('arguments') end
 for i = 1, 7 do if not ARGV[i] or ARGV[i] == '' then fail('argument') end end
 if ARGV[7] ~= 'take' and ARGV[7] ~= 'look' then fail('mode') end
@@ -18,7 +19,7 @@ for i, c in ipairs(list) do
   if c.life == 0 then fail('life') end
 end
 for i, c in ipairs(list) do
-  if c.settled + c.held + amount > c.limit then return { 0, i } end
+  if c.settled + c.held + amount > c.limit then return { 0, i, unpack(used(list, 0)) } end
 end
 if ARGV[7] == 'look' then return { 1 } end
 for _, c in ipairs(list) do
@@ -30,4 +31,4 @@ end
 redis.call('HSET', KEYS[4], 'amount', str(amount), 'gw', ARGV[5], 'cells', joined(6), 'call', ARGV[6])
 redis.call('ZADD', KEYS[2], str(now + ttl), id)
 redis.call('SADD', KEYS[3], id)
-return { 1 }
+return { 1, unpack(used(list, amount)) }

@@ -55,19 +55,22 @@ type row struct {
 	Job                                                     string
 	StandsFor                                               uint32 `json:"stands_for"`
 	RefusedBy                                               string `json:"refused_by"`
+	Run                                                     string
+	RunCeiling                                              uint64 `json:"run_ceiling"`
 	at                                                      time.Time
 }
 
 const columns = "call, at, tenant, user, groups, key, client, caller, name, model, provider, route, door, rule, " +
 	"policy, tries, cached, estimated, status, error_code, duration_ms, first_byte_ms, input_token, " +
 	"cached_input_token, cache_write_token, output_token, reasoning_token, image, audio_second, video_second, " +
-	"character, request, credits, guard_credits, saved_credits, tags, job, stands_for, refused_by"
+	"character, request, credits, guard_credits, saved_credits, tags, job, stands_for, refused_by, run, run_ceiling"
 
 func (r *row) values() []any {
 	return []any{r.Call, r.at, r.Tenant, r.User, r.Groups, r.Key, r.Client, r.Caller, r.Name, r.Model, r.Provider,
 		r.Route, r.Door, r.Rule, r.Policy, r.Tries, r.Cached, r.Estimated, r.Status, r.ErrorCode, r.DurationMs,
 		r.FirstByteMs, r.InputToken, r.CachedInputToken, r.CacheWriteToken, r.OutputToken, r.ReasoningToken, r.Image,
-		r.AudioSecond, r.VideoSecond, r.Character, r.Request, r.Credits, r.GuardCredits, r.SavedCredits, r.Tags, r.Job, r.StandsFor, r.RefusedBy}
+		r.AudioSecond, r.VideoSecond, r.Character, r.Request, r.Credits, r.GuardCredits, r.SavedCredits, r.Tags, r.Job, r.StandsFor, r.RefusedBy,
+		r.Run, r.RunCeiling}
 }
 
 // parse reads one message. An error means that it can never be written.
@@ -87,7 +90,8 @@ func (s *Service) parseRow(data []byte) (*row, error) {
 	at, err := time.ParseInLocation(atForm, r.At, time.UTC)
 	const most = uint64(meterkeys.MaxAmount)
 	if err != nil || r.Call == "" || len(r.Call) > 128 || r.Tenant != s.Tenant || at.Year() < 2000 || at.Year() > 2200 ||
-		r.Credits > most || r.GuardCredits > most || r.SavedCredits > most {
+		r.Credits > most || r.GuardCredits > most || r.SavedCredits > most || r.RunCeiling > most ||
+		r.Run != "" && !runForm.MatchString(r.Run) {
 		return nil, errors.New("meter: a record with a value that is not allowed")
 	}
 	r.at = at
@@ -235,6 +239,9 @@ func (s *Service) Behind(ctx context.Context) (age time.Duration, err error) {
 	err = s.waiting(ctx, 1, func(m *jetstream.RawStreamMsg) { age = max(time.Since(m.Time), time.Millisecond) })
 	return age, err
 }
+
+// runForm is the id that meterkeys gives the counter of a run.
+var runForm = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // tableForm is a database and a table: a name without its database would be another installation's by chance.
 var tableForm = regexp.MustCompile(`^[a-z0-9_]+\.[a-z0-9_]+$`)

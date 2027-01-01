@@ -1,9 +1,9 @@
 -- The meter writes the cells in one step (rebuild and comparison).
 -- KEYS: mark, ready, holds, cells...
--- ARGV: token, 1 for a rebuild, then for each cell: what was used, what was settled before that sum was taken, and
--- the cell's life in ms.
+-- ARGV: token, 1 for a rebuild, then for each cell: what was used, what was settled before that sum was taken,
+-- the cell's life in ms and the limit that the cell itself keeps (a run's; 0 for every other).
 -- Returns {0}: the mark is gone, nothing was written; else {1, then cell number, was, is for each change}.
-if #KEYS < 3 or #ARGV ~= 2 + 3 * (#KEYS - 3) or ARGV[1] == '' then fail('arguments') end
+if #KEYS < 3 or #ARGV ~= 2 + 4 * (#KEYS - 3) or ARGV[1] == '' then fail('arguments') end
 local rebuild = ARGV[2] == '1'
 -- The holds stand beside their set, under whatever the cache's client put before its key.
 local stem, last = string.match(KEYS[3], '^(.*:)([^:]*)$')
@@ -23,9 +23,10 @@ if rebuild then
 end
 local list = cells(4)
 for i, c in ipairs(list) do
-  c.sum = num(ARGV[3 * i], 'sum')
-  c.before = num(ARGV[1 + 3 * i], 'before')
-  c.life = num(ARGV[2 + 3 * i], 'life')
+  c.sum = num(ARGV[4 * i - 1], 'sum')
+  c.before = num(ARGV[4 * i], 'before')
+  c.life = num(ARGV[4 * i + 1], 'life')
+  c.limit = num(ARGV[4 * i + 2], 'limit')
   if c.life == 0 then fail('life') end
 end
 local out = { 1 }
@@ -40,8 +41,9 @@ for i, c in ipairs(list) do
   end
   local h = c.held
   if rebuild then h = held[c.key] or 0 end
-  if c.there or is > 0 or h > 0 then
+  if c.there or is > 0 or h > 0 or c.limit > 0 then
     redis.call('HSET', c.key, 'held', str(h), 'settled', str(is))
+    if c.limit > 0 then redis.call('HSET', c.key, 'limit', str(c.limit)) end
     live(c.key, c.life)
   end
   if is ~= c.settled then

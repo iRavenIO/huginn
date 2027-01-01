@@ -124,7 +124,7 @@ func TestLook_FailsWithoutWriting(t *testing.T) {
 	assert.Error(t, r.m.admit(ctx, good, "cal_1", 1, end, "other"))
 	res.Cells = nil
 	assert.NoError(t, r.m.MayReserve(ctx, res))
-	_, err := r.m.reserve(ctx, res, "other")
+	_, _, err := r.m.reserve(ctx, res, "other")
 	assert.Error(t, err)
 	assert.Equal(t, before, r.whole())
 }

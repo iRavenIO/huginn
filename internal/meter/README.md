@@ -10,6 +10,7 @@ The service `meter`: it writes the record of settled calls, releases the holds o
 | `ceilings.go` | clears the ceiling alerts that no longer hold |
 | `record.go` | takes settled calls from the queue into ClickHouse |
 | `rebuild.go` | fills the cells after a loss of the cache, and compares them with the record |
+| `runs.go` | what each run has spent, for its counter at a rebuild |
 | `cleanup.go` | removes the ceilings and limits of a deleted user, key or group, and first the cached answers of a deleted user |
 | `routes.go` | the routes of ceilings, limits, cell state and `usage/me` |
 | `usage.go` | the questions of usage, checked and run |

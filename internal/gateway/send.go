@@ -110,7 +110,13 @@ func (c *call) hold(ctx context.Context, cand choose.Candidate) (*meterkeys.Hold
 		h, err = c.g.Meter.Reserve(limited, of)
 	}
 	if err != nil {
+		if full := (*meterkeys.Refused)(nil); errors.As(err, &full) {
+			c.heldNow(cells, full.Used)
+		}
 		return nil, c.meterError(ctx, err)
+	}
+	if h != nil {
+		c.heldNow(cells, h.Used())
 	}
 	return h, nil
 }
@@ -182,8 +188,12 @@ func (c *call) raise(ctx context.Context, cand choose.Candidate) error {
 	defer cancel()
 	if delta := amount - h.Amount(); delta != 0 {
 		if err := h.Adjust(limited, delta); err != nil {
+			if full := (*meterkeys.Refused)(nil); errors.As(err, &full) {
+				c.heldNow(h.Cells(), full.Used)
+			}
 			return c.meterError(ctx, err)
 		}
+		c.heldNow(h.Cells(), h.Used())
 	}
 	return nil
 }

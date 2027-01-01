@@ -3,7 +3,10 @@
 package gateway
 
 import (
+	"net/http"
 	"runtime"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -32,7 +35,7 @@ func (h *harness) spends(n int) {
 func (h *harness) runCounted(owner, tag string) (meterkeys.Cell, meterkeys.Amounts) {
 	h.t.Helper()
 	h.g.calls.Wait()
-	cell, ok, err := h.meter.Run(h.t.Context(), owner, tag, 0, true)
+	cell, _, ok, err := h.meter.Run(h.t.Context(), owner, tag, 0, true)
 	require.NoError(h.t, err)
 	require.True(h.t, ok)
 	amounts, err := h.meter.State(h.t.Context(), []meterkeys.Cell{cell})
@@ -84,7 +87,7 @@ func TestRun_FourAtOnce(t *testing.T) {
 		h.a.Script(fake.Answer{Wait: release, Body: `{"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":200}}`})
 	}
 	// The ceiling is there before the four, so that none of them is the first.
-	_, made, err := h.meter.Run(t.Context(), keyID(key), "one", 700, false)
+	_, _, made, err := h.meter.Run(t.Context(), keyID(key), "one", 700, false)
 	require.NoError(t, err)
 	require.True(t, made)
 	var done sync.WaitGroup
@@ -123,6 +126,8 @@ func TestRun_Header(t *testing.T) {
 	status, body := h.ofRun(h.key, "mine", "odin-run-ceiling", "1")
 	assert.Equal(t, 403, status, body)
 	assert.Contains(t, body, `"code":"forbidden"`)
+	assert.Contains(t, body, `"permission":"huginn.ceiling.run"`)
+	assert.Empty(t, h.a.Asked(), "it is not served without a ceiling")
 	status, body = h.ofRun(h.key, "mine")
 	assert.Equal(t, 200, status, "no ceiling was made: "+body)
 
@@ -150,18 +155,18 @@ func TestRun_Header(t *testing.T) {
 
 func TestRun_CellLastsADayAfterTheLastCall(t *testing.T) {
 	h := newHarness(t, options{})
-	cell, made, err := h.meter.Run(t.Context(), "usr_x", "kept", 10, false)
+	cell, _, made, err := h.meter.Run(t.Context(), "usr_x", "kept", 10, false)
 	require.NoError(t, err)
 	require.True(t, made)
 	assert.WithinDuration(t, time.Now().Add(meterkeys.RunLife), cell.ResetsAt, time.Minute)
-	cell, made, err = h.meter.Run(t.Context(), "usr_x", "kept", 20, false)
+	cell, _, made, err = h.meter.Run(t.Context(), "usr_x", "kept", 20, false)
 	require.NoError(t, err)
 	require.True(t, made)
 	assert.Equal(t, int64(10), cell.Limit, "the first holds")
-	_, made, err = h.meter.Run(t.Context(), "usr_x", "looked", 20, true)
+	_, _, made, err = h.meter.Run(t.Context(), "usr_x", "looked", 20, true)
 	require.NoError(t, err)
 	assert.True(t, made, "a look tells what a call would be held in")
-	_, made, err = h.meter.Run(t.Context(), "usr_x", "looked", 0, false)
+	_, _, made, err = h.meter.Run(t.Context(), "usr_x", "looked", 0, false)
 	require.NoError(t, err)
 	assert.False(t, made, "a look writes nothing")
 }
@@ -171,7 +176,7 @@ func TestRun_Try(t *testing.T) {
 	x := h.trier()
 	const tags = `"tags":{"run":"tried"}`
 	user := h.user(t, nil)
-	_, made, err := h.meter.Run(t.Context(), user, "tried", 3, false)
+	_, _, made, err := h.meter.Run(t.Context(), user, "tried", 3, false)
 	require.NoError(t, err)
 	require.True(t, made)
 	mine := `{"kind":"user","user":"` + user + `"}`
@@ -239,4 +244,79 @@ func TestRun_WithACredential(t *testing.T) {
 	rows := h.records()
 	require.NotEmpty(t, rows)
 	require.Equal(t, []any{user, "", service, "user_key"}, []any{rows[0]["user"], rows[0]["key"], rows[0]["client"], rows[0]["caller"]})
+}
+
+// Every answer to a call of a run with a ceiling says the amount and what is left of it.
+func TestRun_ToldBack(t *testing.T) {
+	h := cachedName(t, "shared", options{}, guarded("grd_1", 10, "input", "refuse", "hold", `{"detector":"words","words":["forbidden"]}`))
+	h.a.Script(saying("one"), streamAnswer("two"))
+	key := h.apiKey(t, nil, "huginn.call", "huginn.ceiling.run")
+	const all = 1000000
+	told := func(tag, body string, header ...string) (resp *http.Response, answer string, left int64) {
+		t.Helper()
+		resp = h.request(t.Context(), key, path, body, append([]string{"odin-tag-run", tag}, header...)...)
+		answer = read(t, resp)
+		require.Equal(t, strconv.Itoa(all), resp.Header.Get("Odin-Run-Ceiling-In-Force"), answer)
+		left, err := strconv.ParseInt(resp.Header.Get("Odin-Run-Ceiling-Left"), 10, 64)
+		require.NoError(t, err)
+		return resp, answer, left
+	}
+	first := []string{"odin-run-ceiling", strconv.Itoa(all)}
+
+	resp, answer, left := told("one", chat, first...)
+	require.Equal(t, 200, resp.StatusCode, answer)
+	assert.Less(t, left, int64(all), "what this call holds is not left")
+	_, amounts := h.runCounted(keyID(key), "one")
+	assert.Positive(t, amounts.Settled)
+
+	resp, _, left = told("one", chat)
+	assert.Equal(t, "hit", resp.Header.Get("Odin-Cache"))
+	assert.Equal(t, all-amounts.Settled, left, "a kept answer costs nothing")
+	resp, _, left = told("two", chat, first...)
+	assert.Equal(t, "hit", resp.Header.Get("Odin-Cache"))
+	assert.EqualValues(t, all, left)
+
+	resp, answer, left = told("one", streamed)
+	require.Equal(t, 200, resp.StatusCode, answer)
+	assert.Less(t, left, all-amounts.Settled)
+	_, amounts = h.runCounted(keyID(key), "one")
+	resp, answer, left = told("one", strings.Replace(chat, "hello", "forbidden", 1))
+	assert.Equal(t, 403, resp.StatusCode, answer)
+	assert.Equal(t, all-amounts.Settled, left, "a refusal says it too")
+
+	resp = h.request(t.Context(), key, path, chat)
+	_ = read(t, resp)
+	assert.Empty(t, resp.Header.Get("Odin-Run-Ceiling-In-Force"), "a call without a run")
+	assert.Empty(t, resp.Header.Get("Odin-Run-Ceiling-Left"))
+
+	h.g.calls.Wait()
+	cell, _ := h.runCounted(keyID(key), "one")
+	row := h.records()[0]
+	assert.Equal(t, cell.ID, row["run"])
+	assert.EqualValues(t, all, row["run_ceiling"])
+}
+
+// What a guard asks a model is held against the ceiling of the run of the guarded call.
+func TestRun_AGuardsCallCounts(t *testing.T) {
+	h := judged(t, options{}, onInput("refuse", "refuse"))
+	h.b.Script(says(passes))
+	key := h.apiKey(t, nil, "huginn.call", "huginn.ceiling.run")
+	status, body := h.ofRun(key, "small", "odin-run-ceiling", "1")
+	require.Equal(t, 429, status, body)
+	assert.Contains(t, body, `"subject_kind":"run"`)
+	assert.Empty(t, h.b.Asked())
+
+	status, body = h.send(key, chat, "odin-tag-run", "large", "odin-run-ceiling", "1000000")
+	require.Equal(t, 200, status, body)
+	_, amounts := h.runCounted(keyID(key), "large")
+	calls, guards := h.rowsByDoor(t)
+	var spent, judging float64
+	for _, r := range calls {
+		spent += r["credits"].(float64)
+	}
+	for _, r := range guards {
+		judging += r["guard_credits"].(float64)
+	}
+	assert.Positive(t, judging)
+	assert.EqualValues(t, spent+judging, amounts.Settled)
 }

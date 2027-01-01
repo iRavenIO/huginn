@@ -206,19 +206,20 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 		w := windows[window]
 		return meterkeys.Cell{Kind: k.kind, ID: k.id, Window: window, Stamp: w.Stamp, ResetsAt: w.End}
 	}
-	// gather reads what was used, for every subject that has a cell.
-	gather := func() (map[string]map[subject]int64, error) {
+	// gather reads what was used, for every subject that has a cell, and at a rebuild for every run that has one: its
+	// ceiling is in the cache alone, and a comparison would read the whole life of each run every hour.
+	gather := func() (map[string]map[subject]int64, []meterkeys.Correction, error) {
 		// Parked records are read before the queue: one leaves the cache only once the queue has it.
 		queued, err := s.parked(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := s.waiting(ctx, maxBacklog, func(m *jetstream.RawStreamMsg) {
 			if r, err := s.parse(m.Data); err == nil {
 				queued = append(queued, r)
 			}
 		}); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		seen := map[string]bool{}
 		queued = slices.DeleteFunc(queued, func(r *row) bool {
@@ -240,19 +241,19 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 				"WHERE tenant = ? AND at >= toDateTime64(?, 3, 'UTC') AND at < toDateTime64(?, 3, 'UTC') AND call NOT IN (?) "+
 				"GROUP BY s.1, s.2 SETTINGS max_execution_time = 120", s.Tenant, utc(w.Start), utc(w.End), skip)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			for found.Next() {
 				var k subject
 				var n int64
 				if err := found.Scan(&k.kind, &k.id, &n); err != nil {
 					_ = found.Close()
-					return nil, err
+					return nil, nil, err
 				}
 				add(k, n)
 			}
 			if err := errors.Join(found.Err(), found.Close()); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			for _, r := range queued {
 				if r.at.Before(w.Start) || !r.at.Before(w.End) {
@@ -278,7 +279,11 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 			}
 			out[window] = want
 		}
-		return out, nil
+		if !rebuild {
+			return out, nil, nil
+		}
+		runs, err := s.runsSpent(ctx, db, table, queued, skip, now)
+		return out, runs, err
 	}
 	cells := func(used map[string]map[subject]int64) (out []meterkeys.Cell, sums []int64) {
 		for window, subjects := range used {
@@ -291,11 +296,14 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 
 	// What the cells hold before the sums are taken. The records are read for this too: they name the subjects
 	// that only a default covers, whose cells must be read as well or what they hold would be added again.
-	early, err := gather()
+	early, runs, err := gather()
 	if err != nil {
 		return nil, err
 	}
 	first, _ := cells(early)
+	for _, r := range runs {
+		first = append(first, r.Cell)
+	}
 	amounts, err := s.Meter.State(ctx, first)
 	if err != nil {
 		return nil, err
@@ -307,7 +315,7 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 	if err := s.grace(ctx); err != nil {
 		return nil, err
 	}
-	used, err := gather()
+	used, runs, err := gather()
 	if err != nil {
 		return nil, err
 	}
@@ -315,6 +323,10 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 	last, sums := cells(used)
 	for i, c := range last {
 		list = append(list, meterkeys.Correction{Cell: c, Sum: sums[i], Before: before[c.Name()]})
+	}
+	for _, r := range runs {
+		r.Before = before[r.Cell.Name()]
+		list = append(list, r)
 	}
 	changed, written, err := s.Meter.Correct(ctx, token, rebuild, list)
 	if err == nil && !written {
