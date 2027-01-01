@@ -103,6 +103,10 @@ type call struct {
 	// chainOnly says that the caller pins a model by the narrow right, so none outside the chain.
 	chainOnly bool
 	cache     answering
+	// runID is the id of the counter of the call's run, when it has a ceiling or a frame, and only the routes that the
+	// frame leaves it.
+	runID string
+	only  []string
 	// runCell is the cell of the ceiling of the call's run, when it has one.
 	runCell *meterkeys.Cell
 	// runUsed is what was counted in it when this call last heard of it.
@@ -455,7 +459,7 @@ func (c *call) resolve() error {
 
 // candidates is step 9.
 func (c *call) candidates() error {
-	q := choose.Query{Door: c.req.Door, Drivers: c.g.Drivers, Est: c.est, Answers: c.answers, Wishes: c.wishes}
+	q := choose.Query{Door: c.req.Door, Drivers: c.g.Drivers, Est: c.est, Answers: c.answers, Wishes: c.wishes, Only: c.only}
 	if c.req.Door == driver.DoorNative {
 		q.Driver = c.r.PathValue("driver")
 	}
@@ -490,6 +494,8 @@ func (c *call) candidates() error {
 		return c.noRoom()
 	case res.Unpriced:
 		return errs.New("price_missing")
+	case res.Framed:
+		return errs.New("model_unavailable", map[string]any{"reason": "frame"})
 	}
 	return errs.New("model_unavailable")
 }
@@ -655,9 +661,9 @@ func (c *call) row() map[string]any {
 	if c.onTrial {
 		row["policy"] = trialPolicy
 	}
-	row["run"], row["run_ceiling"] = "", 0
+	row["run"], row["run_ceiling"] = c.runID, 0
 	if c.runCell != nil {
-		row["run"], row["run_ceiling"] = c.runCell.ID, c.runCell.Limit
+		row["run_ceiling"] = c.runCell.Limit
 	}
 	row["refused_by"] = ""
 	if c.full != nil && c.errorCode == "ceiling_reached" {

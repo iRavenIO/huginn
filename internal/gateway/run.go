@@ -20,12 +20,12 @@ const runCeiling = "huginn.ceiling.run"
 // none. A run is that of the user, or of a key that names none, so no other caller can fill or narrow it.
 //
 // The credential of a run names the run itself, so its tag is a tag and no more. A run and the runs that it started
-// spend from one ceiling, and none of them leaves it by naming something else.
+// spend from one ceiling, and none of them leaves it by naming something else. What the service that began it has fixed for it,
+// its frame, holds before the header.
 func (c *call) ofRun() error {
 	owner, tag := cmp.Or(c.caller.User, c.caller.Key), c.tags["run"]
 	if c.caller.Kind == credential.Run {
-		// No user and no key has this word as its id. Two services may each have a run of the same name.
-		owner, tag = credential.Run, c.caller.Run.Service+"\x00"+cmp.Or(c.caller.Run.Parent, c.caller.Run.ID)
+		owner, tag = meterkeys.OfService(c.caller.Run.Service, cmp.Or(c.caller.Run.Parent, c.caller.Run.ID))
 	}
 	var limit int64
 	if v := c.r.Header.Get("Odin-Run-Ceiling"); v != "" {
@@ -46,14 +46,20 @@ func (c *call) ofRun() error {
 	}
 	ctx, cancel := context.WithTimeout(c.ctx, cacheLimit)
 	defer cancel()
-	cell, used, ok, err := c.g.Meter.Run(ctx, owner, tag, limit, c.trial != nil)
+	run, err := c.g.Meter.Run(ctx, owner, tag, limit, c.trial != nil)
 	if err != nil {
 		logx.Event(ctx, "call.meter_unavailable", logx.ErrorKind("meter"))
 		return errs.New("meter_unavailable")
 	}
-	if ok {
-		c.runCell = &cell
-		c.tellRun(used)
+	if f := run.Frame; f != nil {
+		if limit > 0 && limit != f.Credits {
+			return errs.New("frame_fixed")
+		}
+		c.runID, c.only = run.Cell.ID, f.Only
+	}
+	if run.Cell.Limit > 0 {
+		c.runID, c.runCell = run.Cell.ID, &run.Cell
+		c.tellRun(run.Used)
 	}
 	return nil
 }

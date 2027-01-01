@@ -346,7 +346,7 @@ func (h *Hold) Settle(ctx context.Context, cost int64) (released bool, err error
 	case first == 1, first == 2:
 		h.closed = true
 		// The cost is counted whatever comes of this: a run that is not kept now keeps the life it had.
-		_ = h.keepRuns(ctx, RunLife)
+		_ = h.keepRuns(ctx, 0)
 		return first == 2, nil
 	case first == 3:
 		h.closed = true
@@ -382,7 +382,7 @@ func (h *Hold) KeepFor(ctx context.Context, life time.Duration) error {
 	case err != nil:
 		return err
 	case first == 1:
-		return h.keepRuns(ctx, life+RunLife)
+		return h.keepRuns(ctx, life)
 	case first == 2:
 		return ErrHoldGone
 	}
@@ -415,7 +415,7 @@ func (h *Hold) Restore(ctx context.Context, call string) error {
 	case err != nil:
 		return err
 	case first == 1, first == -4:
-		return h.keepRuns(ctx, RunLife)
+		return h.keepRuns(ctx, 0)
 	case first == -1:
 		return ErrNotReady
 	}

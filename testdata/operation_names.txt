@@ -37,6 +37,7 @@ GET /huginn/v1/jobs/{id} getJob
 GET /huginn/v1/limits listLimits
 GET /huginn/v1/limits/{id} getLimit
 GET /huginn/v1/models listUsableModels
+GET /huginn/v1/runs/{run}/frame getRunFrame
 GET /huginn/v1/usage getUsage
 GET /huginn/v1/usage/calls listUsageCalls
 GET /huginn/v1/usage/me getMyUsage
@@ -75,3 +76,4 @@ POST /huginn/v1/jobs createJob
 POST /huginn/v1/limits createLimit
 POST /huginn/v1/messages createMessage
 POST /huginn/v1/responses createResponse
+PUT /huginn/v1/runs/{run}/frame putRunFrame

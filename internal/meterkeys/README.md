@@ -17,7 +17,7 @@ The meter's keys in the cache and the scripts that change them. The gateway rese
 | `reserve.lua` | holds an amount in every cell or in none |
 | `adjust.lua` | changes a held amount |
 | `settle.lua` | counts the real cost and ends a hold |
-| `run.go`, `run.lua` | the ceiling of one run, which a call makes and the cache alone holds |
+| `run.go`, `run.lua`, `frame.lua` | the ceiling of one run, which a call makes and the cache alone holds, and the frame of a run, which comes from a table |
 | `release.lua` | releases a lost hold |
 | `renew.lua` | moves a hold's expiry |
 | `hold.lua` | reads a hold |

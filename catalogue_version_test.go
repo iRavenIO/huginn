@@ -32,7 +32,7 @@ var catalogueWrites = map[string][]catalogueWrite{
 }
 
 // Tables that are no part of the published catalogue.
-var outsideCatalogue = []string{"huginn_catalogue_version", "huginn_job", "huginn_file"}
+var outsideCatalogue = []string{"huginn_catalogue_version", "huginn_job", "huginn_file", "huginn_run_frame"}
 
 func TestEveryWriteBumpsCatalogueVersion(t *testing.T) {
 	files, err := Migrations.ReadDir("migrations")
