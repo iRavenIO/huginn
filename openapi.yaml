@@ -2221,7 +2221,7 @@ paths:
         - {"name": "Odin-Session-Id", "in": "header", "required": false, "description": "the session of the trace; one that is not valid is ignored", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$"}}
         - {"name": "Odin-Prompt", "in": "header", "required": false, "description": "the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored", "schema": {"type": "string"}}
         - {"name": "Odin-Tag-{name}", "in": "header", "required": false, "description": "a tag of the call, which rules, usage and the trace see: at most 8, a name of 1 to 32 of a-z, 0-9 and _, a value of at most 64 characters; more, another name or a longer value is refused with 400 naming the header. One that holds a credential or an email address is left out of usage and trace; a URL is left out of usage, and of a trace below the level content.", "schema": {"type": "string", "maxLength": 64}}
-        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403 with the right in details.permission; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
       requestBody:
         required: true
         content:
@@ -2244,6 +2244,9 @@ paths:
       responses:
         "200":
           description: "the provider's answer, passed through; a stream is text/event-stream"
+          headers:
+            Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
+            Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
@@ -2298,7 +2301,7 @@ paths:
         - {"name": "Odin-Session-Id", "in": "header", "required": false, "description": "the session of the trace; one that is not valid is ignored", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$"}}
         - {"name": "Odin-Prompt", "in": "header", "required": false, "description": "the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored", "schema": {"type": "string"}}
         - {"name": "Odin-Tag-{name}", "in": "header", "required": false, "description": "a tag of the call, which rules, usage and the trace see: at most 8, a name of 1 to 32 of a-z, 0-9 and _, a value of at most 64 characters; more, another name or a longer value is refused with 400 naming the header. One that holds a credential or an email address is left out of usage and trace; a URL is left out of usage, and of a trace below the level content.", "schema": {"type": "string", "maxLength": 64}}
-        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403 with the right in details.permission; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
       requestBody:
         required: true
         content:
@@ -2317,6 +2320,9 @@ paths:
       responses:
         "200":
           description: "the provider's answer, passed through; a stream is text/event-stream"
+          headers:
+            Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
+            Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
@@ -2371,7 +2377,7 @@ paths:
         - {"name": "Odin-Session-Id", "in": "header", "required": false, "description": "the session of the trace; one that is not valid is ignored", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$"}}
         - {"name": "Odin-Prompt", "in": "header", "required": false, "description": "the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored", "schema": {"type": "string"}}
         - {"name": "Odin-Tag-{name}", "in": "header", "required": false, "description": "a tag of the call, which rules, usage and the trace see: at most 8, a name of 1 to 32 of a-z, 0-9 and _, a value of at most 64 characters; more, another name or a longer value is refused with 400 naming the header. One that holds a credential or an email address is left out of usage and trace; a URL is left out of usage, and of a trace below the level content.", "schema": {"type": "string", "maxLength": 64}}
-        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403 with the right in details.permission; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
       requestBody:
         required: true
         content:
@@ -2389,6 +2395,9 @@ paths:
       responses:
         "200":
           description: "the provider's answer, passed through; a stream is text/event-stream"
+          headers:
+            Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
+            Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
@@ -2443,7 +2452,7 @@ paths:
         - {"name": "Odin-Session-Id", "in": "header", "required": false, "description": "the session of the trace; one that is not valid is ignored", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$"}}
         - {"name": "Odin-Prompt", "in": "header", "required": false, "description": "the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored", "schema": {"type": "string"}}
         - {"name": "Odin-Tag-{name}", "in": "header", "required": false, "description": "a tag of the call, which rules, usage and the trace see: at most 8, a name of 1 to 32 of a-z, 0-9 and _, a value of at most 64 characters; more, another name or a longer value is refused with 400 naming the header. One that holds a credential or an email address is left out of usage and trace; a URL is left out of usage, and of a trace below the level content.", "schema": {"type": "string", "maxLength": 64}}
-        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403 with the right in details.permission; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
       requestBody:
         required: true
         content:
@@ -2456,6 +2465,9 @@ paths:
       responses:
         "200":
           description: "the provider's answer, passed through; a stream is text/event-stream"
+          headers:
+            Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
+            Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
@@ -2512,7 +2524,7 @@ paths:
         - {"name": "Odin-Session-Id", "in": "header", "required": false, "description": "the session of the trace; one that is not valid is ignored", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$"}}
         - {"name": "Odin-Prompt", "in": "header", "required": false, "description": "the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored", "schema": {"type": "string"}}
         - {"name": "Odin-Tag-{name}", "in": "header", "required": false, "description": "a tag of the call, which rules, usage and the trace see: at most 8, a name of 1 to 32 of a-z, 0-9 and _, a value of at most 64 characters; more, another name or a longer value is refused with 400 naming the header. One that holds a credential or an email address is left out of usage and trace; a URL is left out of usage, and of a trace below the level content.", "schema": {"type": "string", "maxLength": 64}}
-        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        - {"name": "Odin-Run-Ceiling", "in": "header", "required": false, "description": "credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. With the credential of a run the ceiling is that of the run and of the runs it started, whatever the tag. Needs the right huginn.ceiling.run, else 403 with the right in details.permission; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run.", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
       requestBody:
         required: true
         content:
@@ -2525,6 +2537,9 @@ paths:
       responses:
         "200":
           description: "the provider's answer, passed through; a stream is text/event-stream"
+          headers:
+            Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
+            Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
@@ -2591,6 +2606,9 @@ paths:
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 security: [{"bearer": []}]
 components:
+  headers:
+    RunCeiling: {"description": "the ceiling in credits of the run that the call belongs to; not sent for a call outside a run or for a run without a ceiling. A refusal carries it too.", "schema": {"type": "integer", "format": "int64"}}
+    RunLeft: {"description": "sent with Odin-Run-Ceiling-In-Force: the ceiling less what the run has spent and what its calls hold, this one included, as it was before the body", "schema": {"type": "integer", "format": "int64"}}
   securitySchemes: {"bearer": {"type": "http", "scheme": "bearer", "description": "A user's access token or a key. Another application that signed a user in needs the scope huginn.call and reaches the gateway and usage/me only."}}
   schemas:
     NewFile:
@@ -3046,6 +3064,7 @@ components:
         request: {"type": "integer", "format": "int64"}
         credits: {"type": "integer", "format": "int64"}
         guard_credits: {"type": "integer", "format": "int64"}
+        run_ceiling: {"type": "integer", "format": "int64", "description": "The ceiling of the run that the call was held against; 0 on a call without one."}
         stands_for: {"type": "integer", "description": "How many refused calls with nothing held the row is for; 0 on every other row."}
         saved_credits: {"type": "integer", "format": "int64"}
         tags: {"type": ["object", "null"], "additionalProperties": {"type": "string"}}
@@ -3087,6 +3106,7 @@ components:
         - "credits"
         - "guard_credits"
         - "stands_for"
+        - "run_ceiling"
         - "saved_credits"
         - "tags"
         - "job"

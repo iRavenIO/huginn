@@ -155,6 +155,14 @@ type Correction struct {
 	Sum, Before int64
 }
 
+// ownLimit is the limit that is written into the cell. Only a run's is: every other one is in the catalogue.
+func (c Correction) ownLimit() int64 {
+	if c.Cell.Kind != KindRun {
+		return 0
+	}
+	return c.Cell.Limit
+}
+
 // Corrected is a cell whose settled amount was changed.
 type Corrected struct {
 	Cell    Cell
@@ -179,7 +187,7 @@ func (m *Meter) Correct(ctx context.Context, token string, rebuild bool, list []
 	all := append([]string{m.key("mark"), m.ReadyKey(), m.holdsKey()}, keys...)
 	args := []any{token, flag}
 	for _, c := range list {
-		args = append(args, min(max(c.Sum, 0), MaxAmount), min(max(c.Before, 0), MaxAmount), m.life(c.Cell))
+		args = append(args, min(max(c.Sum, 0), MaxAmount), min(max(c.Before, 0), MaxAmount), m.life(c.Cell), c.ownLimit())
 	}
 	out, err := m.run(ctx, correctScript, all, args...)
 	if err != nil {

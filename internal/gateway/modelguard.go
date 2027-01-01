@@ -220,7 +220,7 @@ func (c *call) ask(g guards.Guard, text string) (allow bool, reason string, cost
 	}
 	out := &recorder{header: http.Header{}}
 	inner := &call{ctx: c.ctx, g: c.g, w: out, r: c.r, id: ids.New(domain.PrefixCall), start: c.g.Clock.Now(), status: "ok",
-		caller: c.caller, index: c.index, name: found.Name, found: found, tags: c.tags, runCell: c.runCell, guarded: c.found.Name,
+		caller: c.caller, index: c.index, name: found.Name, found: found, tags: c.tags, runCell: c.runCell, runUsed: c.runUsed, guarded: c.found.Name,
 		req: driver.Request{Door: driver.DoorOpenAIChat, Body: g.Model.Request(text),
 			Header: http.Header{"Content-Type": {"application/json"}}}}
 	inner.alone()
@@ -230,6 +230,9 @@ func (c *call) ask(g guards.Guard, text string) (allow bool, reason string, cost
 	}
 	cost = inner.spent
 	c.guardCredits = min(c.guardCredits+cost, meterkeys.MaxAmount)
+	if c.runCell != nil && c.held == nil {
+		c.tellRun(c.runUsed + cost)
+	}
 	switch {
 	case inner.failed != nil:
 		return false, "", cost, inner.failed

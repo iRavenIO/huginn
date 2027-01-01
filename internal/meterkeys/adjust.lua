@@ -1,5 +1,6 @@
 -- KEYS: ready, hold, cells...
 -- ARGV: delta, then for each cell its limit and its life in ms.
+-- Returns as reserve.lua does.
 if #KEYS < 2 or #ARGV ~= 1 + 2 * (#KEYS - 2) then fail('arguments') end
 local delta = int(ARGV[1], 'delta')
 if redis.call('EXISTS', KEYS[1]) == 0 then return { -1 } end
@@ -16,7 +17,7 @@ for i, c in ipairs(list) do
 end
 if delta > 0 then
   for i, c in ipairs(list) do
-    if c.settled + c.held + delta > c.limit then return { 0, i } end
+    if c.settled + c.held + delta > c.limit then return { 0, i, unpack(used(list, 0)) } end
   end
 end
 for _, c in ipairs(list) do
@@ -26,4 +27,4 @@ for _, c in ipairs(list) do
   end
 end
 redis.call('HSET', KEYS[2], 'amount', str(amount + delta))
-return { 1 }
+return { 1, unpack(used(list, delta)) }

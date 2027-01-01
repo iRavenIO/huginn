@@ -141,7 +141,7 @@ func newHarness(t *testing.T) *harness {
 
 	require.NoError(t, h.db.Exec(ctx, "CREATE DATABASE huginn_t_"+name))
 	t.Cleanup(func() { assert.NoError(t, h.db.Exec(ctx, "DROP DATABASE huginn_t_"+name+" SYNC")) })
-	for _, part := range []string{"0001_usage.sql", "0002_stands_for.sql", "0003_refused_by.sql"} {
+	for _, part := range []string{"0001_usage.sql", "0002_stands_for.sql", "0003_refused_by.sql", "0004_run.sql"} {
 		body, err := os.ReadFile("../../migrations/clickhouse/" + part)
 		require.NoError(t, err)
 		text := string(body)
@@ -197,6 +197,8 @@ type use struct {
 	refused                       bool
 	standsFor                     int // refused calls with nothing held that the record is for
 	refusedBy                     string
+	run                           string
+	ceiling                       int
 }
 
 func (h *harness) message(t *testing.T, u use) []byte {
@@ -205,7 +207,7 @@ func (h *harness) message(t *testing.T, u use) []byte {
 	if u.group != "" {
 		groups = []string{u.group}
 	}
-	data, err := json.Marshal(map[string]any{"call": u.call, "stands_for": u.standsFor, "refused_by": u.refusedBy, "at": h.clock.Now().UTC().Format(atForm), "tenant": h.s.Tenant,
+	data, err := json.Marshal(map[string]any{"call": u.call, "stands_for": u.standsFor, "refused_by": u.refusedBy, "run": u.run, "run_ceiling": u.ceiling, "at": h.clock.Now().UTC().Format(atForm), "tenant": h.s.Tenant,
 		"user": u.user, "key": u.key, "groups": groups, "model": u.model, "name": "house", "provider": "prv_a", "door": cmp.Or(u.door, "chat"), "guard_credits": u.guard,
 		"status": "ok", "credits": u.credits, "input_token": u.tokens, "output_token": u.tokens, "cached": map[bool]int{true: 1}[u.cached], "tags": map[string]string{"team": "a"}})
 	require.NoError(t, err)
@@ -468,6 +470,47 @@ func TestRebuild_RefusesUntilCellsEqualSums(t *testing.T) {
 	ready, err = h.keys.Ready(ctx)
 	require.NoError(t, err)
 	assert.False(t, ready)
+}
+
+// The ceiling of a run is in the cache alone. It comes back from the records, with what the run has spent.
+func TestRebuild_RunKeepsItsCeiling(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+	require.NoError(t, h.s.Rebuild(ctx))
+	const owner, all = "usr_0000000000000000000000000a", 100
+	run := func(tag string, limit int64) (meterkeys.Cell, bool) {
+		cell, _, made, err := h.keys.Run(ctx, owner, tag, limit, false)
+		require.NoError(t, err)
+		return cell, made
+	}
+	cell, made := run("night", all)
+	require.True(t, made)
+	of := func(u use) use { u.user, u.run, u.ceiling = owner, cell.ID, all; return u }
+	h.record(t, of(use{call: "cal_1", credits: 30, guard: 5}), use{call: "cal_2", user: owner, credits: 50})
+	h.publish(t, of(use{call: "cal_3", credits: 15}))
+
+	// The cache is emptied.
+	stem := strings.TrimSuffix(h.keys.ReadyKey(), "ready")
+	require.NoError(t, h.cache.Del(ctx, h.keys.ReadyKey()))
+	require.NoError(t, h.cache.Del(ctx, stem+"cell:"+cell.Name()))
+	_, _, _, err := h.keys.Run(ctx, owner, "night", 1<<40, false)
+	require.ErrorIs(t, err, meterkeys.ErrNotReady, "no call makes another ceiling meanwhile")
+	require.NoError(t, h.s.Rebuild(ctx))
+
+	again, made := run("night", 1<<40)
+	require.True(t, made)
+	assert.EqualValues(t, all, again.Limit)
+	assert.EqualValues(t, meterkeys.Amounts{Settled: 50}, h.state(t, []meterkeys.Cell{again})[0])
+	hold := func(id string, amount int64) error {
+		_, err := h.keys.Reserve(ctx, meterkeys.Reservation{HoldID: id, Gateway: "gwi_a", Call: "cal_" + id, Amount: amount, Cells: []meterkeys.Cell{again}})
+		return err
+	}
+	var full *meterkeys.Refused
+	require.ErrorAs(t, hold("hld_more", 51), &full)
+	assert.Equal(t, []int64{50}, full.Used)
+	require.NoError(t, hold("hld_half", 50), "the other half")
+	_, made = run("another", 0)
+	assert.False(t, made)
 }
 
 func TestRebuild_WaitsWhileClickHouseDown(t *testing.T) {

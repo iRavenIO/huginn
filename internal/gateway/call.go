@@ -105,6 +105,8 @@ type call struct {
 	cache     answering
 	// runCell is the cell of the ceiling of the call's run, when it has one.
 	runCell *meterkeys.Cell
+	// runUsed is what was counted in it when this call last heard of it.
+	runUsed int64
 	// failed is the error that was answered.
 	failed *errs.Error
 	// job is set for a job, whose body is read by the driver of its kind.
@@ -182,7 +184,7 @@ func (c *call) decide() error {
 		name string
 		do   func() error
 	}{
-		{"read", c.read}, {"limits", c.rate}, {"rules", c.rules}, {"wishes", c.wish}, {"name", c.resolve},
+		{"read", c.read}, {"limits", c.limits}, {"rules", c.rules}, {"wishes", c.wish}, {"name", c.resolve},
 		{"guards", c.guardInput}, {"cache", c.cached}, {"chain", c.candidates}, {"ceilings", func() error { return c.reserve(c.ctx) }},
 	} {
 		err := step.do()
@@ -192,6 +194,14 @@ func (c *call) decide() error {
 		}
 	}
 	return nil
+}
+
+// limits is step 3: the limits a minute, and the ceiling of the run, so that every answer after it can tell it.
+func (c *call) limits() error {
+	if err := c.rate(); err != nil {
+		return err
+	}
+	return c.ofRun()
 }
 
 // body reads the caller's body, taking room as the bytes arrive. It must arrive within the gateway's time: the
@@ -394,9 +404,6 @@ func (c *call) facts() rules.Input {
 // The narrow right to the same model opens odin-model alone, for a model of the chain. The tags were read with the
 // body.
 func (c *call) wish() error {
-	if err := c.ofRun(); err != nil {
-		return err
-	}
 	h := c.r.Header
 	c.noStore = noStore(h)
 	policy, model, provider, only := h.Get("Odin-Policy"), h.Get("Odin-Model"), h.Get("Odin-Provider"), h.Get("Odin-No-Fallback")
@@ -647,6 +654,10 @@ func (c *call) row() map[string]any {
 	}
 	if c.onTrial {
 		row["policy"] = trialPolicy
+	}
+	row["run"], row["run_ceiling"] = "", 0
+	if c.runCell != nil {
+		row["run"], row["run_ceiling"] = c.runCell.ID, c.runCell.Limit
 	}
 	row["refused_by"] = ""
 	if c.full != nil && c.errorCode == "ceiling_reached" {

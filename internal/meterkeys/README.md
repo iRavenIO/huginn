@@ -64,4 +64,4 @@ go test ./internal/meterkeys
 
 The minute of the limits of an installation, user and key, and the leases of the calls in flight, are by each gateway's own clock. Copies whose clocks differ count in different minutes near a boundary, and one that is ahead by more than the lease lets another copy's calls go early. Keep the clocks of the gateways in step. The providers' minutes are the cache's.
 
-The ceiling of a run is in the cache alone, with what is counted in it. A rebuild does not bring it back: after the cache is emptied a run is without a ceiling until a call gives the header again, and counts from zero. A job that still holds an amount brings its limit back. After a job settles, its run keeps the longer life that the job gave it, 9 days by default.
+The ceiling of a run is in the cache alone, with what is counted in it. A rebuild makes it again from the records of usage for each run that called in the last 24 hours (`runs.go` in `internal/meter`). The hourly comparison leaves the runs out. A job that still holds an amount brings its limit back. After a job settles, its run keeps the longer life that the job gave it, 9 days by default.

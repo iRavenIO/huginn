@@ -43,6 +43,13 @@ local function cells(first)
   return out
 end
 
+-- used is what is counted in each cell after more was held in it.
+local function used(list, more)
+  local out = {}
+  for i, c in ipairs(list) do out[i] = math.max(0, c.settled + c.held + more) end
+  return out
+end
+
 local function joined(first)
   return table.concat(KEYS, ' ', first, #KEYS)
 end

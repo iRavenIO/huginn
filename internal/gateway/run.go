@@ -3,6 +3,7 @@ package gateway
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strconv"
 
 	"github.com/iRavenIO/odin/pkg/authz"
@@ -29,7 +30,7 @@ func (c *call) ofRun() error {
 	var limit int64
 	if v := c.r.Header.Get("Odin-Run-Ceiling"); v != "" {
 		if (authz.Rule{Permission: runCeiling, Run: true}).Decide(c.caller) != nil {
-			return errs.New("forbidden")
+			return errs.New("forbidden", map[string]any{"permission": runCeiling})
 		}
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 1 || n > meterkeys.MaxAmount {
@@ -45,13 +46,31 @@ func (c *call) ofRun() error {
 	}
 	ctx, cancel := context.WithTimeout(c.ctx, cacheLimit)
 	defer cancel()
-	cell, ok, err := c.g.Meter.Run(ctx, owner, tag, limit, c.trial != nil)
+	cell, used, ok, err := c.g.Meter.Run(ctx, owner, tag, limit, c.trial != nil)
 	if err != nil {
 		logx.Event(ctx, "call.meter_unavailable", logx.ErrorKind("meter"))
 		return errs.New("meter_unavailable")
 	}
 	if ok {
 		c.runCell = &cell
+		c.tellRun(used)
 	}
 	return nil
+}
+
+// tellRun writes the ceiling of the run and what is left of it into the headers of the answer. It is called after
+// each change of the hold until the answer begins, so every answer has both: a refusal and one from the cache too.
+func (c *call) tellRun(used int64) {
+	c.runUsed = used
+	h := c.w.Header()
+	h.Set("Odin-Run-Ceiling-In-Force", strconv.FormatInt(c.runCell.Limit, 10))
+	h.Set("Odin-Run-Ceiling-Left", strconv.FormatInt(max(0, c.runCell.Limit-used), 10))
+}
+
+// heldNow tells what the counters said when the hold changed or was refused.
+func (c *call) heldNow(cells []meterkeys.Cell, used []int64) {
+	i := slices.IndexFunc(cells, func(x meterkeys.Cell) bool { return x.Kind == meterkeys.KindRun })
+	if c.runCell != nil && i >= 0 && i < len(used) {
+		c.tellRun(used[i])
+	}
 }

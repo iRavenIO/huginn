@@ -75,7 +75,11 @@ var (
 )
 
 // Refused says which ceiling stops a reservation or a top-up.
-type Refused struct{ Cell Cell }
+type Refused struct {
+	Cell Cell
+	// Used is what is counted in each cell of the hold, in their order.
+	Used []int64
+}
 
 func (r *Refused) Error() string { return "meterkeys: ceiling reached: " + r.Cell.name() }
 
@@ -143,6 +147,16 @@ func code(list []any) (first, second int64, err error) {
 	return first, second, nil
 }
 
+// counted reads the numbers of an answer from the given place.
+func counted(list []any, from int) []int64 {
+	var out []int64
+	for _, v := range list[min(from, len(list)):] {
+		n, _ := v.(int64)
+		out = append(out, n)
+	}
+	return out
+}
+
 // life is what is left of a cell's life.
 func (m *Meter) life(c Cell) int64 {
 	left := c.ResetsAt.Add(keep).Sub(m.clock.Now())
@@ -180,6 +194,7 @@ type Hold struct {
 	keys        []string
 	mu          sync.Mutex
 	amount      int64
+	used        []int64
 	closed      bool
 }
 
@@ -206,28 +221,35 @@ func (h *Hold) Amount() int64 {
 	return h.amount
 }
 
+// Used is what was counted in each of Cells when this value last changed the hold, the hold included.
+func (h *Hold) Used() []int64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.used)
+}
+
 // Cells are the counters the hold is in.
 func (h *Hold) Cells() []Cell { return slices.Clone(h.cells) }
 
 // Reserve holds the amount in every cell, or in none. Without a Hold the call must not run.
 func (m *Meter) Reserve(ctx context.Context, r Reservation) (*Hold, error) {
-	keys, err := m.reserve(ctx, r, take)
+	keys, used, err := m.reserve(ctx, r, take)
 	if err != nil {
 		return nil, err
 	}
-	return &Hold{m: m, id: r.HoldID, gateway: r.Gateway, amount: r.Amount, keys: keys, cells: append([]Cell(nil), r.Cells...)}, nil
+	return &Hold{m: m, id: r.HoldID, gateway: r.Gateway, amount: r.Amount, keys: keys, used: used, cells: append([]Cell(nil), r.Cells...)}, nil
 }
 
 // The modes of the scripts of a reservation and of the limits: one decides as the other and ends before it writes.
 const take, look = "take", "look"
 
-func (m *Meter) reserve(ctx context.Context, r Reservation, mode string) ([]string, error) {
+func (m *Meter) reserve(ctx context.Context, r Reservation, mode string) ([]string, []int64, error) {
 	keys, err := m.checkCells(r.Cells)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !validID(r.HoldID) || !validID(r.Gateway) || !validID(r.Call) || !validAmount(r.Amount) {
-		return nil, fmt.Errorf("%w: id or amount", ErrArgument)
+		return nil, nil, fmt.Errorf("%w: id or amount", ErrArgument)
 	}
 	all := append([]string{m.ReadyKey(), m.holdsKey(), m.gwKey(r.Gateway), m.holdKey(r.HoldID), m.doneKey(r.HoldID)}, keys...)
 	args := []any{r.HoldID, r.Amount, m.clock.Now().UnixMilli(), HoldLife.Milliseconds(), r.Gateway, r.Call, mode}
@@ -236,27 +258,27 @@ func (m *Meter) reserve(ctx context.Context, r Reservation, mode string) ([]stri
 	}
 	list, err := m.run(ctx, reserveScript, all, args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	first, second, err := code(list)
 	switch {
 	case err != nil:
-		return nil, err
+		return nil, nil, err
 	case first == 1:
-		return keys, nil
+		return keys, counted(list, 1), nil
 	case first == 0 && second >= 1 && second <= int64(len(r.Cells)):
-		return nil, &Refused{r.Cells[second-1]}
+		return nil, nil, &Refused{r.Cells[second-1], counted(list, 2)}
 	case first == -1:
-		return nil, ErrNotReady
+		return nil, nil, ErrNotReady
 	case first == -4:
-		return nil, ErrExists
+		return nil, nil, ErrExists
 	}
-	return nil, ErrAnswer
+	return nil, nil, ErrAnswer
 }
 
 // MayReserve tells whether Reserve would hold the amount now, with the same refusals, and holds nothing.
 func (m *Meter) MayReserve(ctx context.Context, r Reservation) error {
-	_, err := m.reserve(ctx, r, look)
+	_, _, err := m.reserve(ctx, r, look)
 	return err
 }
 
@@ -284,10 +306,10 @@ func (h *Hold) Adjust(ctx context.Context, delta int64) error {
 	case err != nil:
 		return err
 	case first == 1:
-		h.amount = max(0, h.amount+delta)
+		h.amount, h.used = max(0, h.amount+delta), counted(list, 1)
 		return nil
 	case first == 0 && second >= 1 && second <= int64(len(h.cells)):
-		return &Refused{h.cells[second-1].heldAt(h.m.clock.Now())}
+		return &Refused{h.cells[second-1].heldAt(h.m.clock.Now()), counted(list, 2)}
 	case first == -1:
 		return ErrNotReady
 	case first == -2:

@@ -679,7 +679,7 @@ func TestProperty_NoCellPassesItsLimit(t *testing.T) {
 // A job holds for days: its run keeps the limit and what it holds for as long, and a day after it is settled.
 func TestRun_KeptWhileItHolds(t *testing.T) {
 	r := newRig(t)
-	run, made, err := r.m.Run(ctx, "usr_1", "job", 100, false)
+	run, _, made, err := r.m.Run(ctx, "usr_1", "job", 100, false)
 	require.NoError(t, err)
 	require.True(t, made)
 	key := r.m.cellKey(run)
@@ -689,7 +689,7 @@ func TestRun_KeptWhileItHolds(t *testing.T) {
 	require.NoError(t, h.KeepFor(ctx, held))
 	assert.Greater(t, r.pttl(key), held.Milliseconds())
 	// A call of the run does not shorten that.
-	_, _, err = r.m.Run(ctx, "usr_1", "job", 0, false)
+	_, _, _, err = r.m.Run(ctx, "usr_1", "job", 0, false)
 	require.NoError(t, err)
 	assert.Greater(t, r.pttl(key), held.Milliseconds())
 	_, err = r.reserve(41, []Cell{run})
@@ -698,7 +698,7 @@ func TestRun_KeptWhileItHolds(t *testing.T) {
 
 	_, err = h.Settle(ctx, 70)
 	require.NoError(t, err)
-	cell, made, err := r.m.Run(ctx, "usr_1", "job", 0, false)
+	cell, _, made, err := r.m.Run(ctx, "usr_1", "job", 0, false)
 	require.NoError(t, err)
 	require.True(t, made)
 	assert.Equal(t, int64(100), cell.Limit)
@@ -708,13 +708,13 @@ func TestRun_KeptWhileItHolds(t *testing.T) {
 // A cell that is made anew by a settle has its limit again.
 func TestRun_SettledAfterTheCellWasLost(t *testing.T) {
 	r := newRig(t)
-	run, _, err := r.m.Run(ctx, "usr_1", "lost", 100, false)
+	run, _, _, err := r.m.Run(ctx, "usr_1", "lost", 100, false)
 	require.NoError(t, err)
 	h := r.must(60, []Cell{run})
 	r.lua(`return redis.call('DEL', KEYS[1])`, r.m.cellKey(run))
 	_, err = h.Settle(ctx, 70)
 	require.NoError(t, err)
-	cell, made, err := r.m.Run(ctx, "usr_1", "lost", 0, false)
+	cell, _, made, err := r.m.Run(ctx, "usr_1", "lost", 0, false)
 	require.NoError(t, err)
 	require.True(t, made)
 	assert.Equal(t, int64(100), cell.Limit)
