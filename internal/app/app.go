@@ -58,8 +58,6 @@ import (
 	"github.com/iRavenIO/odin/pkg/version"
 	vorsend "github.com/iRavenIO/vor/send"
 	"github.com/iRavenIO/vor/tell"
-	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
 )
 
 const (
@@ -572,14 +570,7 @@ func (p *program) serve(ctx context.Context) error {
 		p.traceBehind = trace.Behind
 		m := p.newMeter()
 		m.Trace = metering.Connect(p.settings, trace.Ready)
-		nc, err := nats.Connect(p.queueURL, nats.MaxReconnects(-1), nats.ReconnectBufSize(-1))
-		if err != nil {
-			return err
-		}
-		defer nc.Close()
-		if m.Stream, err = jetstream.New(nc); err != nil {
-			return err
-		}
+		m.Records = p.queue
 		work.Go(func() { m.Run(background, p.queue) })
 	}
 	// Only these two tell the ledger of something, and need a folder for it.

@@ -16,7 +16,6 @@ import (
 	"github.com/iRavenIO/huginn/internal/meterkeys"
 	"github.com/iRavenIO/odin/pkg/ids"
 	"github.com/iRavenIO/odin/pkg/queue"
-	"github.com/nats-io/nats.go/jetstream"
 )
 
 type subject struct{ kind, id string }
@@ -222,13 +221,11 @@ func (s *Service) correct(ctx context.Context, rebuild bool) ([]meterkeys.Correc
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := s.waiting(ctx, maxBacklog, func(m *jetstream.RawStreamMsg) {
-			if r, err := s.parse(m.Data); err == nil {
-				queued = append(queued, r)
-			}
-		}); err != nil {
+		unread, err := s.waiting(ctx)
+		if err != nil {
 			return nil, nil, err
 		}
+		queued = append(queued, unread...)
 		seen := map[string]bool{}
 		queued = slices.DeleteFunc(queued, func(r *row) bool {
 			again := seen[r.Call]

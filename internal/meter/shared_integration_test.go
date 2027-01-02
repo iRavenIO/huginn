@@ -51,7 +51,7 @@ func TestTwoInstallations_OneTraceStore(t *testing.T) {
 	// The user of one with the name of the other is refused, to write and to read.
 	south.s.Database = north.s.Database
 	south.publish(t, use{call: "cal_2", credits: 1})
-	require.Error(t, south.s.RecordBatch(ctx))
+	south.failed(t)
 	_, err := south.db.Query(ctx, "SELECT count() FROM "+north.table)
 	require.Error(t, err)
 	rows, _ = north.count(t)

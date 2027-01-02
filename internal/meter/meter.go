@@ -5,6 +5,7 @@ package meter
 import (
 	"context"
 	"errors"
+	"iter"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,7 +21,6 @@ import (
 	"github.com/iRavenIO/odin/pkg/ids"
 	"github.com/iRavenIO/odin/pkg/logx"
 	"github.com/iRavenIO/odin/pkg/queue"
-	"github.com/nats-io/nats.go/jetstream"
 )
 
 const (
@@ -33,16 +33,25 @@ const (
 
 var errNotYet = errors.New("meter: the usage that waits is not written yet")
 
+// Records is the part of the queue that the meter reads from.
+type Records interface {
+	ConsumeBatch(ctx context.Context, stream, consumer string, subjects []string, o queue.BatchOptions,
+		h func(ctx context.Context, batch []*queue.Delivery) error) error
+	Waiting(ctx context.Context, stream, consumer, subject string) (queue.Waiting, error)
+	Unread(ctx context.Context, stream, consumer, subject string) iter.Seq2[queue.Message, error]
+}
+
 // Service holds what the meter needs. Names of the queue left empty take the installation's.
 type Service struct {
 	Meter   *meterkeys.Meter
 	Catalog *catalog.Service // the catalogue's rows and their writes
 	// Trace gives the trace store, or an error while it is not set or its tables are not there.
-	Trace  func(context.Context) (*ch.Conn, error)
-	Stream jetstream.JetStream
-	Queue  queue.Publisher
-	Clock  clock.Clock
-	Tenant string
+	Trace func(context.Context) (*ch.Conn, error)
+	// Records are the records of usage that wait in the queue.
+	Records Records
+	Queue   queue.Publisher
+	Clock   clock.Clock
+	Tenant  string
 	// Frames are those of the runs. Nil, in a test only, is none.
 	Frames *Frames
 	// Ledger is told of the frames of runs, and of what a run has used.

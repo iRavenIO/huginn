@@ -5,9 +5,8 @@ go 1.27.0
 require (
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/iRavenIO/aviary/go/record v0.1.1-0.20270102060449-1f84f0e3c8a8
-	github.com/iRavenIO/odin v0.0.0-20270102130001-def2538059d0
+	github.com/iRavenIO/odin v0.0.0-20270102202932-1cfd383c30f8
 	github.com/iRavenIO/vor v0.0.0-20270102122232-d8636e0e343f
-	github.com/minio/minio-go/v7 v7.4.1
 	github.com/nats-io/nats.go v1.56.0
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/stretchr/testify v1.12.1
@@ -30,6 +29,7 @@ require (
 	github.com/klauspost/crc32 v1.3.0 // indirect
 	github.com/minio/crc64nvme v1.1.1 // indirect
 	github.com/minio/md5-simd v1.1.2 // indirect
+	github.com/minio/minio-go/v7 v7.4.1 // indirect
 	github.com/nats-io/nkeys v0.4.16 // indirect
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect

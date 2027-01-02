@@ -14,7 +14,6 @@ import (
 	"github.com/iRavenIO/odin/pkg/ch"
 	"github.com/iRavenIO/odin/pkg/logx"
 	"github.com/iRavenIO/odin/pkg/queue"
-	"github.com/nats-io/nats.go/jetstream"
 )
 
 // This part (a consumer in batches, and the read of what waits) belongs in odin/pkg/queue.
@@ -75,15 +74,7 @@ func (r *row) values() []any {
 		r.Run, r.RunCeiling, r.Retry}
 }
 
-// parse reads one message. An error means that it can never be written.
-func (s *Service) parse(data []byte) (*row, error) {
-	var m queue.Message
-	if err := json.Unmarshal(data, &m); err != nil || m.V != queue.Form || m.Tenant != s.Tenant {
-		return nil, errors.New("meter: not a message of this installation")
-	}
-	return s.parseRow(m.Data)
-}
-
+// parseRow reads one record. An error means that it can never be written.
 func (s *Service) parseRow(data []byte) (*row, error) {
 	r := &row{}
 	if err := json.Unmarshal(data, r); err != nil {
@@ -106,60 +97,46 @@ func (s *Service) parseRow(data []byte) (*row, error) {
 	return r, nil
 }
 
-func (s *Service) consumer(ctx context.Context) (jetstream.Consumer, error) {
-	return s.Stream.CreateOrUpdateConsumer(ctx, s.streamName(), jetstream.ConsumerConfig{Durable: s.consumerName(),
-		FilterSubject: s.subject(), AckPolicy: jetstream.AckExplicitPolicy, AckWait: time.Minute, MaxDeliver: -1,
-		MaxAckPending: 4 * batchRows})
-}
-
 // Record writes the usage until ctx ends. While there is no trace store the messages stay in the queue.
+//
+// It takes what waits, for at most one second or 1,000 records, writes it and only then acknowledges it. A record that
+// arrives twice has the same call and time, so the table keeps one, also when the two came in different batches or after
+// a restart: reads use FINAL. When the write fails nothing is acknowledged and all come again. A message that can never
+// be written is taken out alone, with an alert that names its place in the stream, where it stays for as long as the
+// stream keeps it.
 func (s *Service) Record(ctx context.Context) {
-	failing := false
-	for ctx.Err() == nil {
-		err := s.RecordBatch(ctx)
-		if err == nil {
-			failing = false
-			continue
-		}
-		if !failing && ctx.Err() == nil {
+	away, failing := false, false
+	// told logs the first of several faults in a row.
+	told := func(before *bool, err error) error {
+		if err != nil && !*before && ctx.Err() == nil {
 			logx.Event(ctx, "meter.usage_not_written")
 		}
-		failing = true
-		select {
-		case <-ctx.Done():
-		case <-time.After(retryAfter):
-		}
+		*before = err != nil
+		return err
 	}
+	o := queue.BatchOptions{Max: batchRows, Wait: batchWait, Delay: retryAfter, Refused: s.refused, Ready: func() bool {
+		_, err := s.Trace(ctx)
+		return told(&away, err) == nil
+	}}
+	_ = s.Records.ConsumeBatch(ctx, s.streamName(), s.consumerName(), []string{s.subject()}, o,
+		func(ctx context.Context, batch []*queue.Delivery) error { return told(&failing, s.write(ctx, batch)) })
 }
 
-// RecordBatch takes what waits, for at most one second or 1,000 records, writes it and only then
-// acknowledges it. A record that arrives twice has the same call and time, so the table keeps one, also when
-// the two came in different batches or after a restart: reads use FINAL. When the write fails nothing is
-// acknowledged and all come again. A message that can never be written is taken out alone, with an alert that
-// names its place in the stream, where it stays for as long as the stream keeps it.
-func (s *Service) RecordBatch(ctx context.Context) error {
+// write puts the records of a batch into the table.
+func (s *Service) write(ctx context.Context, batch []*queue.Delivery) error {
 	db, err := s.Trace(ctx)
 	if err != nil {
 		return err
 	}
-	cons, err := s.consumer(ctx)
-	if err != nil {
-		return err
-	}
-	batch, err := cons.Fetch(batchRows, jetstream.FetchMaxWait(batchWait))
-	if err != nil {
-		return err
-	}
-	var taken []jetstream.Msg
 	var rows [][]any
 	var runs, full []string
-	for m := range batch.Messages() {
-		r, err := s.parse(m.Data())
+	for _, d := range batch {
+		r, err := s.parseRow(d.Data)
 		if err != nil {
-			s.refuse(ctx, m)
+			d.Refuse()
 			continue
 		}
-		taken, rows = append(taken, m), append(rows, r.values())
+		rows = append(rows, r.values())
 		if r.Run != "" {
 			runs = append(runs, r.Run)
 			if r.RefusedBy == meterkeys.KindRun+":"+r.Run+":"+meterkeys.KindRun && !slices.Contains(full, r.Run) {
@@ -168,26 +145,18 @@ func (s *Service) RecordBatch(ctx context.Context) error {
 		}
 	}
 	if err := s.insert(ctx, db, rows); err != nil {
-		for _, m := range taken {
-			_ = m.NakWithDelay(retryAfter)
-		}
 		return err
-	}
-	for _, m := range taken {
-		if err := m.Ack(); err != nil {
-			return err
-		}
 	}
 	// The usage is written. That a run lives is written with its next call, if not with this one.
 	if s.Frames != nil {
-		if err := s.Frames.called(ctx, runs, s.Clock.Now()); err != nil && ctx.Err() == nil {
+		if err := s.Frames.called(ctx, runs, s.Clock.Now()); err != nil {
 			logx.Event(ctx, "meter.run_call_not_written", logx.ErrorKind("database"))
 		}
-		if err := s.tellReached(ctx, full); err != nil && ctx.Err() == nil {
+		if err := s.tellReached(ctx, full); err != nil {
 			logx.Event(ctx, "meter.run_not_told", logx.ErrorKind("database"))
 		}
 	}
-	return batch.Error()
+	return nil
 }
 
 func (s *Service) insert(ctx context.Context, db *ch.Conn, rows [][]any) error {
@@ -201,61 +170,39 @@ func (s *Service) insert(ctx context.Context, db *ch.Conn, rows [][]any) error {
 	return db.InsertInto(ctx, table, strings.Split(columns, ", "), rows)
 }
 
-func (s *Service) refuse(ctx context.Context, m jetstream.Msg) {
-	var sequence uint64
-	if meta, err := m.Metadata(); err == nil {
-		sequence = meta.Sequence.Stream
-	}
+// refused tells of a message that can never be written. It has left the consumer.
+func (s *Service) refused(ctx context.Context, sequence uint64) {
 	s.Dropped.Add(1)
 	logx.Event(ctx, "meter.usage_refused", logx.Count(int(sequence)))
 	s.alert(ctx, "raised", "huginn.consumer.stuck", map[string]any{"stream": s.streamName(), "sequence": sequence})
-	_ = m.Term()
 }
 
-// waiting walks the records that are published and not yet acknowledged, oldest first. It reads the stream
-// itself and takes nothing from the consumer.
-func (s *Service) waiting(ctx context.Context, most int, each func(*jetstream.RawStreamMsg)) error {
-	cons, err := s.consumer(ctx)
-	if err != nil {
-		return err
-	}
-	info, err := cons.Info(ctx)
-	if err != nil {
-		return err
-	}
-	if info.NumPending == 0 && info.NumAckPending == 0 {
-		return nil
-	}
-	stream, err := s.Stream.Stream(ctx, s.streamName())
-	if err != nil {
-		return err
-	}
-	next := info.AckFloor.Stream + 1
-	for n := 0; ; n++ {
-		m, err := stream.GetMsg(ctx, next, jetstream.WithGetMsgSubject(s.subject()))
-		if errors.Is(err, jetstream.ErrMsgNotFound) {
-			return nil
-		}
+// waiting reads the records that are published and not yet acknowledged, oldest first, and takes none.
+func (s *Service) waiting(ctx context.Context) (rows []*row, err error) {
+	n := 0
+	for m, err := range s.Records.Unread(ctx, s.streamName(), s.consumerName(), s.subject()) {
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if n >= most {
-			if most > 1 {
-				return errNotYet
-			}
-			return nil
+		if n++; n > maxBacklog {
+			return nil, errNotYet
 		}
-		each(m)
-		next = m.Sequence + 1
+		if r, err := s.parseRow(m.Data); err == nil {
+			rows = append(rows, r)
+		}
 	}
+	return rows, nil
 }
 
 // Behind is the age of the oldest record not yet written, and 0 when none waits. An error means unknown.
 func (s *Service) Behind(ctx context.Context) (age time.Duration, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	err = s.waiting(ctx, 1, func(m *jetstream.RawStreamMsg) { age = max(time.Since(m.Time), time.Millisecond) })
-	return age, err
+	w, err := s.Records.Waiting(ctx, s.streamName(), s.consumerName(), s.subject())
+	if err != nil || w.Oldest.IsZero() {
+		return 0, err
+	}
+	return max(time.Since(w.Oldest), time.Millisecond), nil
 }
 
 // runForm is the id that meterkeys gives the counter of a run.

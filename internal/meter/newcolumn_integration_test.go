@@ -21,7 +21,7 @@ func TestUsage_WrittenWhenTheTableHasANewColumn(t *testing.T) {
 	require.NoError(t, h.db.Exec(t.Context(), "ALTER TABLE "+h.table+" ADD COLUMN later String DEFAULT 'unset' AFTER tenant"))
 	user := ids.New("usr")
 	h.publish(t, use{call: "cal_2", user: user, key: "key_a", model: "m1", credits: 11, guard: 5, tokens: 3, standsFor: 2, refusedBy: "grd_a"})
-	require.NoError(t, h.s.RecordBatch(t.Context()), "the usage is not written")
+	h.write(t)
 
 	rows, credits := h.count(t)
 	assert.EqualValues(t, 2, rows)

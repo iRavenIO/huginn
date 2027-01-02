@@ -4,12 +4,8 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"time"
-
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	"github.com/iRavenIO/odin/pkg/blob"
 	"github.com/iRavenIO/odin/pkg/errs"
@@ -33,12 +29,8 @@ type Objects interface {
 	List(ctx context.Context, prefix, after string) ([]blob.Object, error)
 }
 
-// shelf signs and copies, which pkg/blob cannot; it deletes and lists with it.
-type shelf struct {
-	*blob.Store
-	c              *minio.Client
-	bucket, prefix string
-}
+// shelf is the object store in the words of this package.
+type shelf struct{ *blob.Store }
 
 var errStore = errs.New("store_unavailable", map[string]any{"store": "object"})
 
@@ -49,20 +41,7 @@ func Open(cfg blob.Config) (Objects, error) {
 	if err != nil {
 		return nil, errStore
 	}
-	u, err := url.Parse(cfg.Endpoint)
-	if err != nil {
-		return nil, errStore
-	}
-	lookup := minio.BucketLookupPath
-	if cfg.VirtualHost {
-		lookup = minio.BucketLookupDNS
-	}
-	c, err := minio.New(u.Host, &minio.Options{Creds: credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
-		Secure: u.Scheme == "https", Region: cfg.Region, BucketLookup: lookup})
-	if err != nil {
-		return nil, errStore
-	}
-	return shelf{store, c, cfg.Bucket, cfg.Tenant + "/" + cfg.Product + "/"}, nil
+	return shelf{store}, nil
 }
 
 // The keys given to these are made of ids by this package.
@@ -72,53 +51,42 @@ func (s shelf) Upload(ctx context.Context, key, mediaType string, size int64, li
 	for name, v := range headers {
 		signed.Set(name, v)
 	}
-	u, err := s.c.PresignHeader(ctx, http.MethodPut, s.bucket, s.prefix+key, life, nil, signed)
+	address, err := s.PresignPut(ctx, key, signed, life)
 	if err != nil {
 		return "", nil, errStore
 	}
-	return u.String(), headers, nil
+	return address, headers, nil
 }
 
 func (s shelf) Download(ctx context.Context, key, mediaType string, life time.Duration) (string, error) {
-	u, err := s.c.PresignedGetObject(ctx, s.bucket, s.prefix+key, life,
-		url.Values{"response-content-disposition": {"attachment"}, "response-content-type": {mediaType}})
+	address, err := s.PresignSave(ctx, key, mediaType, life)
 	if err != nil {
 		return "", errStore
 	}
-	return u.String(), nil
+	return address, nil
 }
 
 func (s shelf) Stat(ctx context.Context, key string) (int64, string, bool, error) {
-	o, err := s.c.StatObject(ctx, s.bucket, s.prefix+key, minio.StatObjectOptions{})
+	o, err := s.Store.Stat(ctx, key)
+	if errs.Is(err, "not_found") {
+		return 0, "", false, nil
+	}
 	if err != nil {
-		if minio.ToErrorResponse(err).StatusCode == http.StatusNotFound {
-			return 0, "", false, nil
-		}
 		return 0, "", false, errStore
 	}
 	return o.Size, o.ETag, true, nil
 }
 
 func (s shelf) Copy(ctx context.Context, from, to, mark, mediaType string) (bool, error) {
-	_, err := s.c.CopyObject(ctx, minio.CopyDestOptions{Bucket: s.bucket, Object: s.prefix + to,
-		ReplaceMetadata: true, UserMetadata: map[string]string{"Content-Type": mediaType}},
-		minio.CopySrcOptions{Bucket: s.bucket, Object: s.prefix + from, MatchETag: mark})
+	did, err := s.CopyIf(ctx, from, to, mark, mediaType)
 	if err != nil {
-		if code := minio.ToErrorResponse(err).StatusCode; code == http.StatusPreconditionFailed || code == http.StatusNotFound {
-			return false, nil
-		}
 		return false, errStore
 	}
-	return true, nil
+	return did, nil
 }
 
-// partSize is what Put holds in memory of an object.
-const partSize = 16 << 20
-
 func (s shelf) Put(ctx context.Context, key, mediaType string, r io.Reader) error {
-	_, err := s.c.PutObject(ctx, s.bucket, s.prefix+key, r, -1,
-		minio.PutObjectOptions{ContentType: mediaType, PartSize: partSize, NumThreads: 1})
-	if err != nil {
+	if err := s.PutAs(ctx, key, mediaType, r, -1); err != nil {
 		return errStore
 	}
 	return nil
