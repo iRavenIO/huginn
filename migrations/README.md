@@ -12,6 +12,7 @@ The tables of Huginn. `huginn migrate` applies them; the root package embeds the
 | `0004_ceiling_raise.sql` | the raise of a ceiling: its amount and its end |
 | `0005_job_repeat.sql` | the Idempotency-Key of a job, hashed, and one job for each |
 | `0006_run_frame.sql` | what the service that began a run has fixed for it |
+| `0007_run_frame_told.sql` | what the ledger was told of a run |
 | `clickhouse/` | the tables of the trace store; see its README |
 
 ## Use

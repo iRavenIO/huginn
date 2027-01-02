@@ -14,9 +14,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/iRavenIO/odin/pkg/errs"
 	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/testkit"
+	"github.com/iRavenIO/vor/tell"
 
+	"github.com/iRavenIO/huginn/internal/ledger"
+	"github.com/iRavenIO/huginn/internal/ledger/ledgertest"
 	"github.com/iRavenIO/huginn/internal/meterkeys"
 )
 
@@ -25,9 +29,13 @@ func (h *harness) frames(t *testing.T, env *testkit.Env, table string) *Frames {
 	t.Helper()
 	db, err := rq.Open(env.Var("ODIN_HUGINN_DB_URL"))
 	require.NoError(t, err)
-	text, err := os.ReadFile("../../migrations/0006_run_frame.sql")
-	require.NoError(t, err)
-	for _, one := range strings.Split(strings.ReplaceAll(string(text), "huginn_run_frame", table), ";\n") {
+	var text string
+	for _, part := range []string{"0006_run_frame.sql", "0007_run_frame_told.sql"} {
+		one, err := os.ReadFile("../../migrations/" + part)
+		require.NoError(t, err)
+		text += string(one)
+	}
+	for _, one := range strings.Split(strings.ReplaceAll(text, "huginn_run_frame", table), ";\n") {
 		if strings.TrimSpace(one) != "" {
 			_, err := db.Exec(context.Background(), rq.Stmt{SQL: one})
 			require.NoError(t, err)
@@ -154,6 +162,56 @@ func TestFrame_OutlivesTheCache(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, status)
 	status, _ = h.get(t, http.MethodGet, frameOf("slr_9"), key, "")
 	assert.Equal(t, http.StatusNotFound, status)
+}
+
+// The ledger knows the frame of a run before it holds, once that its ceiling refused a call, and what the run used once it is over.
+func TestFrame_ToldToTheLedger(t *testing.T) {
+	h := newHarness(t)
+	ctx, b := t.Context(), &ledgertest.Book{}
+	h.s.Ledger = ledger.Ledger{Teller: b, Installation: "tnt_one"}
+	require.NoError(t, h.s.Rebuild(ctx))
+	key := h.issuer.KeyWith(t, map[string]any{"client": starter}, frameRight)
+	put := func(run, body string) (int, map[string]any) { return h.get(t, http.MethodPut, frameOf(run), key, body) }
+
+	b.Refuse = errs.New(tell.NotRecorded)
+	status, got := put("slr_1", `{"credits":100}`)
+	require.Equal(t, http.StatusServiceUnavailable, status, got)
+	require.Equal(t, tell.NotRecorded, refusal(got))
+	left, err := h.s.Frames.read(ctx, rq.Strong, "1 = 1")
+	require.NoError(t, err)
+	require.Empty(t, left, "what cannot be recorded is not done")
+	b.Refuse = nil
+	for i, want := range []int{http.StatusCreated, http.StatusOK} {
+		status, got = put("slr_1", `{"credits":100}`)
+		require.Equal(t, want, status, i, got)
+	}
+	status, _ = put("slr_1", `{"credits":200}`)
+	require.Equal(t, http.StatusConflict, status)
+	require.Len(t, b.Acts(), 1, "a frame that is there already is no act")
+
+	one := h.seen(t, starter, "slr_1").Cell
+	refused := func(call string) use {
+		return use{call: call, model: "mdl_a", run: one.ID, ceiling: 100, refused: true, refusedBy: "run:" + one.ID + ":run"}
+	}
+	h.record(t, use{call: "cal_1", model: "mdl_a", run: one.ID, ceiling: 100, credits: 90, guard: 5, tokens: 7}, refused("cal_2"), refused("cal_3"))
+	h.record(t, refused("cal_4"))
+	require.Len(t, b.Acts(), 2, "once for each run")
+	require.NoError(t, h.s.tellUsed(ctx))
+	require.Len(t, b.Acts(), 2, "the run may still go on")
+	h.clock.Advance(25 * time.Hour)
+	for range 2 {
+		require.NoError(t, h.s.tellUsed(ctx))
+	}
+	acts := b.Acts()
+	require.Len(t, acts, 3)
+	for i, parts := range [][]string{{`"action":"frame.fixed"`, `"credits":100`, `"id":"slr_1"`, `"service":"` + starter + `"`, `"kind":"key"`},
+		{`"action":"frame.reached"`, `"source_id":"reached.` + one.ID + `"`}, {`"action":"run.used"`, `"calls":1`, `"credits":95`, `"model":"mdl_a"`, `"kind":"system"`}} {
+		text, err := ledgertest.Text(acts[i].Event)
+		require.NoError(t, err)
+		for _, part := range parts {
+			require.Contains(t, text, part)
+		}
+	}
 }
 
 // A frame goes thirty days after the last call of its run.

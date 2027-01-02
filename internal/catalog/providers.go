@@ -242,11 +242,13 @@ func (s *Service) createProvider(w http.ResponseWriter, r *http.Request) error {
 	if p.SecretSealed, err = s.seal(r.Context(), p.ID, b.Secret); err != nil {
 		return err
 	}
-	err = s.write(r.Context(), "provider", p.ID, func(rows domain.Rows) ([]store.Change, error) {
-		if _, made := find(rows.Providers, p.ID, providerID); made {
-			return nil, nil
-		}
-		return []store.Change{{Table: store.Provider, ID: p.ID, Row: p}}, taken(rows, p)
+	err = s.Ledger.KeyChanged(r.Context(), p.ID, p.Name, p.Driver, "stored", func() error {
+		return s.write(r.Context(), "provider", p.ID, func(rows domain.Rows) ([]store.Change, error) {
+			if _, made := find(rows.Providers, p.ID, providerID); made {
+				return nil, nil
+			}
+			return []store.Change{{Table: store.Provider, ID: p.ID, Row: p}}, taken(rows, p)
+		})
 	})
 	if err != nil {
 		return err
@@ -273,7 +275,7 @@ func (s *Service) patchProvider(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	var out domain.Provider
-	err = s.write(r.Context(), "provider", id, func(rows domain.Rows) ([]store.Change, error) {
+	change := func(rows domain.Rows) ([]store.Change, error) {
 		p, ok := find(rows.Providers, id, providerID)
 		if !ok {
 			return nil, errs.New("not_found")
@@ -291,7 +293,16 @@ func (s *Service) patchProvider(w http.ResponseWriter, r *http.Request) error {
 		p.Version++
 		out = p
 		return []store.Change{{Table: store.Provider, ID: id, Row: p}}, taken(rows, p)
-	})
+	}
+	if b.Secret == nil {
+		err = s.write(r.Context(), "provider", id, change)
+	} else {
+		var was domain.Provider
+		if was, err = s.oneProvider(r); err != nil {
+			return err
+		}
+		err = s.Ledger.KeyChanged(r.Context(), id, was.Name, was.Driver, "changed", func() error { return s.write(r.Context(), "provider", id, change) })
+	}
 	if err != nil {
 		return err
 	}
@@ -303,7 +314,11 @@ func (s *Service) deleteProvider(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	err = s.write(r.Context(), "provider", id, func(rows domain.Rows) ([]store.Change, error) {
+	was, err := s.oneProvider(r)
+	if err != nil {
+		return err
+	}
+	remove := func(rows domain.Rows) ([]store.Change, error) {
 		if _, ok := find(rows.Providers, id, providerID); !ok {
 			return nil, errs.New("not_found")
 		}
@@ -320,7 +335,8 @@ func (s *Service) deleteProvider(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 		return out, inUse(uses)
-	})
+	}
+	err = s.Ledger.KeyChanged(r.Context(), id, was.Name, was.Driver, "removed", func() error { return s.write(r.Context(), "provider", id, remove) })
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"embed"
 
 	"github.com/iRavenIO/odin/pkg/settings"
+	"github.com/iRavenIO/vor/tell"
 )
 
 // Migrations is here because an embedded folder must lie below the file that embeds it. The text {tenant} in
@@ -31,6 +32,8 @@ func Settings() *settings.Set {
 		number("huginn.files.max_open_uploads", 100, 1, 10000),
 		number("huginn.files.max_total_mb", 10240, 1, 10485760),
 		number("huginn.jobs.expire_days", 7, 1, 30),
+		// How many records may wait for the ledger before an act that needs one is refused.
+		number("huginn.ledger.waiting", tell.Most, 1000, 1_000_000),
 		number("huginn.jobs.max_result_mb", 512, 1, 5120),
 		number("huginn.usage.keep_days", 730, 30, 3650),
 	}).

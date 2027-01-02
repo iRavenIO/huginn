@@ -288,12 +288,9 @@ func (s *Service) putFrame(w http.ResponseWriter, r *http.Request) error {
 	if in.Credits != nil {
 		want.Credits = *in.Credits
 	}
-	holds, made, err := s.Frames.add(r.Context(), want, cmp.Or(caller.Key, caller.Client), s.Clock.Now())
+	holds, made, err := s.fix(r.Context(), want, cmp.Or(caller.Key, caller.Client))
 	if err != nil {
-		return smallStore(err)
-	}
-	if holds.Credits != want.Credits || !slices.Equal(holds.Only, want.Only) {
-		return errs.New("frame_fixed")
+		return err
 	}
 	// The same request again brings it here too, so nobody starts a run whose frame the gateways do not know.
 	if err := s.Meter.SetFrame(r.Context(), holds.id, holds.Frame); err != nil {
@@ -306,11 +303,38 @@ func (s *Service) putFrame(w http.ResponseWriter, r *http.Request) error {
 	return httpx.JSON(w, status, holds.view())
 }
 
+// fix keeps the frame of a run that has none. A frame that is there already is only compared, and the ledger knows it.
+func (s *Service) fix(ctx context.Context, want frame, by string) (holds frame, made bool, err error) {
+	same := func() error {
+		if holds.Credits != want.Credits || !slices.Equal(holds.Only, want.Only) {
+			return errs.New("frame_fixed")
+		}
+		return nil
+	}
+	found, err := s.Frames.read(ctx, rq.Strong, "id = ?", want.id)
+	if err != nil {
+		return frame{}, false, smallStore(err)
+	}
+	if len(found) > 0 {
+		holds = found[0]
+		return holds, false, same()
+	}
+	err = s.Ledger.Fixed(ctx, want.told(), func() error {
+		var err error
+		if holds, made, err = s.Frames.add(ctx, want, by, s.Clock.Now()); err != nil {
+			return smallStore(err)
+		}
+		return same()
+	})
+	return holds, made, err
+}
+
 // spentOn is what the calls of a run to one model cost.
 type spentOn struct {
 	ID      string `json:"id"`
 	Credits int64  `json:"credits"`
 	Calls   int64  `json:"calls"`
+	tokens  int64
 }
 
 // getFrame tells the frame of a run, what is spent and what is held. It is for a caller with the right and for the user for
@@ -401,7 +425,7 @@ func (s *Service) spentByModel(ctx context.Context, list []frame, user string) (
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	found, err := db.Query(ctx, "SELECT run, model, toInt64(sum(credits + guard_credits)) AS c, toInt64(countIf(status != 'refused')), toInt64(countIf(user = ?)) FROM "+
+	found, err := db.Query(ctx, "SELECT run, model, toInt64(sum(credits + guard_credits)) AS c, toInt64(countIf(status != 'refused')), toInt64(countIf(user = ?)), toInt64(sum(input_token + cached_input_token + cache_write_token + output_token)) FROM "+
 		table+" FINAL WHERE tenant = ? AND run IN (?) GROUP BY run, model ORDER BY c DESC, model SETTINGS max_execution_time = 15", user, s.Tenant, ids)
 	if err != nil {
 		return nil, nil, err
@@ -411,7 +435,7 @@ func (s *Service) spentByModel(ctx context.Context, list []frame, user string) (
 		var run string
 		var m spentOn
 		var own int64
-		if err := found.Scan(&run, &m.ID, &m.Credits, &m.Calls, &own); err != nil {
+		if err := found.Scan(&run, &m.ID, &m.Credits, &m.Calls, &own, &m.tokens); err != nil {
 			_ = found.Close()
 			return nil, nil, err
 		}

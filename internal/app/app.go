@@ -2,6 +2,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,6 +33,7 @@ import (
 	routehealth "github.com/iRavenIO/huginn/internal/health"
 	"github.com/iRavenIO/huginn/internal/inspect"
 	"github.com/iRavenIO/huginn/internal/jobs"
+	"github.com/iRavenIO/huginn/internal/ledger"
 	metering "github.com/iRavenIO/huginn/internal/meter"
 	"github.com/iRavenIO/huginn/internal/meterkeys"
 	"github.com/iRavenIO/huginn/internal/pastcalls"
@@ -54,6 +56,8 @@ import (
 	"github.com/iRavenIO/odin/pkg/sealer"
 	"github.com/iRavenIO/odin/pkg/settings"
 	"github.com/iRavenIO/odin/pkg/version"
+	vorsend "github.com/iRavenIO/vor/send"
+	"github.com/iRavenIO/vor/tell"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -89,13 +93,18 @@ type boot struct {
 	baseURL, tenant, dbURL, cacheURL, queueURL string
 	keyURL, keyRole, keyTokenFile              string
 	httpAddr, internalAddr                     string
-	proxies                                    int
-	debug                                      bool
+	// Where Vör is, the folder in which the records for it wait, and the file with the key that sends them.
+	vorURL, vorDir, vorTokenFile string
+	proxies                      int
+	debug                        bool
 }
 
 func readBoot(get func(string) string) (boot, error) {
 	b := boot{
 		keyTokenFile: get("ODIN_KEYSERVICE_TOKEN_FILE"),
+		vorURL:       get("ODIN_VOR_URL"),
+		vorDir:       cmp.Or(get("ODIN_VOR_DIR"), "/var/lib/odin/vor"),
+		vorTokenFile: cmp.Or(get("ODIN_VOR_TOKEN_FILE"), "/var/run/odin/vor.token"),
 		httpAddr:     ":8080",
 		internalAddr: ":8081",
 		proxies:      1,
@@ -161,6 +170,7 @@ type program struct {
 	queue    *queue.Conn
 	sealer   *sealer.Sealer
 	install  *install.Reader
+	teller   *tell.Teller
 	files    fs.FS
 	settings *settings.Set
 	// migrated is set once the tables have been seen to be up to date.
@@ -203,11 +213,23 @@ func (p *program) open() (err error) {
 	}
 	p.settings = huginn.Settings().OpenWith(p.sealer)
 	p.install = install.NewReader(p.cache, clock.System{})
+	p.teller, err = tell.New(tell.Options{Service: product, Dir: p.vorDir, Address: cmp.Or(p.vorURL, p.baseURL), Audience: p.baseURL,
+		Credential: vorsend.TokenFile(p.vorTokenFile), Install: p.install, Most: func() int64 { return p.settings.Int("huginn.ledger.waiting") }})
+	if err != nil {
+		return err
+	}
 	p.files, err = migrationsFor(p.tenant)
 	return err
 }
 
+func (p *program) ledger() ledger.Ledger {
+	return ledger.Ledger{Teller: p.teller, Installation: p.tenant}
+}
+
 func (p *program) close() {
+	if p.teller != nil {
+		_ = p.teller.Close()
+	}
 	if p.queue != nil {
 		p.queue.Close()
 	}
@@ -338,7 +360,7 @@ func (p *program) allowPrivate() bool { return p.settings.Bool(settings.AllowPri
 func (p *program) catalog() *catalog.Service {
 	registry, rows := drivers(), store.SQL{DB: p.db, Tenant: p.tenant}
 	publisher := &catalog.Publisher{Store: rows, Cache: p.cache, Drivers: registry, ModelSlugs: p.modelSlugs, Clock: clock.System{}}
-	return &catalog.Service{Store: rows, Drivers: registry, Sealer: p.sealer, Queue: p.queue, Publish: publisher,
+	return &catalog.Service{Ledger: p.ledger(), Store: rows, Drivers: registry, Sealer: p.sealer, Queue: p.queue, Publish: publisher,
 		Clock: clock.System{}, ModelSlugs: p.modelSlugs, AllowPrivate: p.allowPrivate}
 }
 
@@ -468,7 +490,7 @@ func (p *program) newMeter() *metering.Service {
 		return p.meter
 	}
 	keys, _ := meterkeys.New(p.cache, clock.System{})
-	p.meter = &metering.Service{Answers: respcache.Store{Cache: p.cache}, Meter: keys, Catalog: p.catalog(), Queue: p.queue, Clock: clock.System{}, Tenant: p.tenant, Database: p.database(),
+	p.meter = &metering.Service{Ledger: p.ledger(), Answers: respcache.Store{Cache: p.cache}, Meter: keys, Catalog: p.catalog(), Queue: p.queue, Clock: clock.System{}, Tenant: p.tenant, Database: p.database(),
 		Frames: &metering.Frames{DB: p.db, Tenant: p.tenant},
 		Zone:   func() (*time.Location, error) { return domain.Zone(p.settings.Text("huginn.meter.timezone")) }}
 	return p.meter
@@ -555,6 +577,10 @@ func (p *program) serve(ctx context.Context) error {
 			return err
 		}
 		work.Go(func() { m.Run(background, p.queue) })
+	}
+	// Only these two tell the ledger of something, and need a folder for it.
+	if p.service == "meter" || p.service == "catalog" {
+		work.Go(func() { p.teller.Run(background) })
 	}
 	switch p.service {
 	case "catalog":
