@@ -297,7 +297,7 @@ func (s *Service) calls(w http.ResponseWriter, r *http.Request) error {
 			&x.ErrorCode, &x.DurationMs, &x.FirstByteMs, &x.InputToken, &x.CachedInputToken, &x.CacheWriteToken,
 			&x.OutputToken, &x.ReasoningToken, &x.Image, &x.AudioSecond, &x.VideoSecond, &x.Character, &x.Request,
 			&x.Credits, &x.GuardCredits, &x.SavedCredits, &x.Tags, &x.Job, &x.StandsFor, &x.RefusedBy,
-			&x.Run, &x.RunCeiling); err != nil {
+			&x.Run, &x.RunCeiling, &x.Retry); err != nil {
 			return traceDown(err)
 		}
 		if len(rows) == limit {
@@ -323,5 +323,5 @@ func (x *row) view() map[string]any {
 		"cache_write_token": x.CacheWriteToken, "output_token": x.OutputToken, "reasoning_token": x.ReasoningToken,
 		"image": x.Image, "audio_second": x.AudioSecond, "video_second": x.VideoSecond, "character": x.Character,
 		"request": x.Request, "credits": x.Credits, "guard_credits": x.GuardCredits, "saved_credits": x.SavedCredits,
-		"tags": x.Tags, "job": x.Job, "stands_for": x.StandsFor, "run_ceiling": x.RunCeiling}
+		"tags": x.Tags, "job": x.Job, "stands_for": x.StandsFor, "run_ceiling": x.RunCeiling, "retry": x.Retry}
 }
