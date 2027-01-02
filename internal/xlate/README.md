@@ -31,7 +31,7 @@ go test ./internal/xlate
   - `thinking` of type `disabled` is accepted and left out.
   - A tool result with `is_error: true` is accepted; its text begins with `Error: `, so that the model learns of it.
 - Messages refuses any other `thinking`, blocks of thinking in the history, `top_k`, documents, server tools, a tool result that holds a picture, and a tool result after other content of the same message. `details.feature` names the field or the kind of block.
-- A chat refuses `n` above 1, `response_format` other than text, `logit_bias`, `seed`, `reasoning_effort`, `functions`, audio, a participant's `name`, a picture detail other than auto, `strict` tools and a system message after the conversation began.
+- A chat refuses `n` above 1, `response_format` other than text, `logit_bias`, `seed`, `functions`, audio, a participant's `name`, a picture detail other than auto, `strict` tools and a system message after the conversation began.
 - A translated answer of a chat keeps no `reasoning_content`, and `stop` always becomes `end_turn`.
 
 ## Test

@@ -157,9 +157,12 @@ func TestCall_ToRowToUsage(t *testing.T) {
 	_, err = js.CreateStream(ctx, jetstream.StreamConfig{Name: "HTEST_" + name, Subjects: []string{"htest." + name}, Storage: jetstream.MemoryStorage})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, js.DeleteStream(ctx, "HTEST_"+name)) })
+	records, err := queue.Open(env.Var("ODIN_QUEUE_URL"), h.issuer.Tenant)
+	require.NoError(t, err)
+	t.Cleanup(records.Close)
 	h.g.Queue = stream{js, "htest." + name, h.issuer.Tenant}
 
-	s := &meter.Service{Meter: keys, Queue: h.queue, Stream: js, Clock: clock.System{}, Tenant: h.issuer.Tenant,
+	s := &meter.Service{Meter: keys, Queue: h.queue, Records: records, Clock: clock.System{}, Tenant: h.issuer.Tenant,
 		Catalog: &catalog.Service{Store: empty{}}, Database: "huginn_t_" + name, StreamName: "HTEST_" + name,
 		Subject: "htest." + name, Consumer: "huginn-meter-test",
 		Trace: func(context.Context) (*ch.Conn, error) { return db, nil },
@@ -209,7 +212,15 @@ func TestCall_ToRowToUsage(t *testing.T) {
 // spent writes what waits and answers what the gateway counted in the installation's cell.
 func (h *harness) spent(t *testing.T, s *meter.Service) int64 {
 	t.Helper()
-	require.NoError(t, s.RecordBatch(context.Background()))
+	ctx, stop := context.WithCancel(context.Background())
+	ended := make(chan struct{})
+	go func() { defer close(ended); s.Record(ctx) }()
+	require.Eventually(t, func() bool {
+		age, err := s.Behind(ctx)
+		return err == nil && age == 0
+	}, 20*time.Second, 10*time.Millisecond, "the usage is not written")
+	stop()
+	<-ended
 	window, err := domain.WindowAt(domain.WindowMonth, time.Now(), time.UTC)
 	require.NoError(t, err)
 	a, err := s.Meter.State(context.Background(), []meterkeys.Cell{{Kind: meterkeys.KindInstallation, ID: "-", Window: domain.WindowMonth,

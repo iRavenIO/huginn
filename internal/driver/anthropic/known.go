@@ -8,6 +8,11 @@
 //	https://platform.claude.com/docs/en/build-with-claude/compaction-threshold (part only)
 //	https://platform.claude.com/docs/en/models/overview
 //	https://platform.claude.com/docs/en/about-claude/pricing
+//
+// and on 2027-01-02:
+//
+//	https://platform.claude.com/docs/en/build-with-claude/effort (the levels of each model)
+//	https://platform.claude.com/docs/en/api/versioning (what this version removed)
 
 package anthropic
 
@@ -43,9 +48,12 @@ func tokens(tiers map[int64][4]int64) map[string][]driver.Price {
 	return out
 }
 
+// efforts are the levels that every model of the list takes.
+var efforts = []string{"low", "medium", "high", "xhigh", "max"}
+
 func model(id string, tiers map[int64][4]int64) driver.Model {
 	return driver.Model{UpstreamModel: id, Doors: []driver.Door{driver.DoorAnthropicMessages, driver.DoorOpenAIChat},
-		ContextTokens: million, OutputTokens: 128_000, Prices: tokens(tiers)}
+		ContextTokens: million, OutputTokens: 128_000, Prices: tokens(tiers), Efforts: efforts}
 }
 
 func known() []driver.Model {

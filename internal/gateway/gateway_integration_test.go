@@ -893,11 +893,12 @@ func TestThreeCallers(t *testing.T) {
 
 func TestCall_NothingOfTheCallerReachesTheProvider(t *testing.T) {
 	h := newHarness(t, options{})
-	resp, body := h.call(chat, "Cookie", "c=1", "Odin-Trace-Id", "t1", "X-Forwarded-Secret", "s")
+	resp, body := h.call(chat, "Cookie", "c=1", "Odin-Trace-Id", "t1", "Odin-Parent-Id", "p1", "traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+		"tracestate", "a=b", "baggage", "a=b", "X-Forwarded-Secret", "s")
 	require.Equal(t, 200, resp.StatusCode, body)
 	got := h.a.Asked()[0].Header
 	assert.Equal(t, "Bearer secret-alpha", got.Get("Authorization"))
-	for _, name := range []string{"Cookie", "Odin-Trace-Id", "X-Forwarded-Secret", "X-Api-Key"} {
+	for _, name := range []string{"Cookie", "Odin-Trace-Id", "Odin-Parent-Id", "Traceparent", "Tracestate", "Baggage", "X-Forwarded-Secret", "X-Api-Key"} {
 		assert.Empty(t, got.Get(name), name)
 	}
 	for _, v := range resp.Header {

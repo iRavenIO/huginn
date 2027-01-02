@@ -149,7 +149,7 @@ func TestSagaMissing_SaysWhat(t *testing.T) {
 
 // saga builds the committed Saga that stands beside this repository, gives it empty stores and starts it for
 // the estate. What it makes is removed at the end. Its working tree is never used: another may be writing it.
-func (e *estate) saga(base string) (query string) {
+func (e *estate) saga(base string) (ingest, query string) {
 	t := e.t
 	t.Helper()
 	repo, err := filepath.Abs("../../../saga")
@@ -262,8 +262,7 @@ func (e *estate) saga(base string) (query string) {
 		of.env = append(of.env, name+"="+e.stack.Var(name))
 	}
 	of.migrate(t)
-	of.run("ingest")
-	return of.run("query").public
+	return of.run("ingest").public, of.run("query").public
 }
 
 // Against the real Saga: a call through the gateway is kept there, and a member tries a guard and a rule on it.
@@ -292,7 +291,7 @@ func TestPast_RealSaga(t *testing.T) {
 	e.issuer.Base = front.URL
 	e.owner = e.issuer.Token(t, map[string]any{"role": "owner", "exp": time.Now().Add(time.Hour).Unix()})
 	e.env = append(e.env, "ODIN_BASE_URL="+front.URL)
-	query := e.saga(front.URL)
+	ingest, query := e.saga(front.URL)
 	mu.Lock()
 	behind["saga"] = &url.URL{Scheme: "http", Host: query}
 	mu.Unlock()
@@ -369,6 +368,34 @@ func TestPast_RealSaga(t *testing.T) {
 	status, out = try(e.issuer.Key(t, "huginn.guards.write", "saga.content.read", "saga.traces.read"), "guards", guard("input"))
 	assert.Equal(t, 403, status, out)
 	assert.Equal(t, []string{"error"}, slicesOf(out))
+
+	// A span that another program sent with OpenTelemetry, and the call that it made with its traceparent, are one tree.
+	const trace, span = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
+	now := time.Now().UnixNano()
+	status, out = send(e.issuer.Key(t, "saga.ingest"), "POST", ingest, "/saga/v1/otlp/v1/traces", fmt.Sprintf(
+		`{"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":%q,"spanId":%q,"name":"outside","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}]}]}]}`,
+		trace, span, now-int64(time.Second), now))
+	require.Equal(t, 200, status, out)
+	r, err := http.NewRequest("POST", "http://"+gateway.public+chatPath, strings.NewReader(`{"model":"chat","messages":[{"role":"user","content":"hello"}]}`))
+	require.NoError(t, err)
+	r.Header.Set("Authorization", "Bearer "+e.key)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("traceparent", "00-"+trace+"-"+span+"-01")
+	resp, err := http.DefaultClient.Do(r)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	require.Equal(t, 200, resp.StatusCode)
+	until(t, func() bool {
+		_, out = send(e.owner, "GET", query, "/saga/v1/traces/"+trace, "")
+		list, _ := out["spans"].([]any)
+		return len(list) == 2
+	})
+	parents := map[string]any{}
+	for _, s := range out["spans"].([]any) {
+		one := s.(map[string]any)
+		parents[fmt.Sprint(one["kind"])] = one["parent"]
+	}
+	assert.Equal(t, span, parents["call"], out)
 }
 
 func slicesOf(m map[string]any) (out []string) {

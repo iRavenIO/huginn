@@ -92,7 +92,7 @@ func TestOpenAPI_DoorsDescribeTraceHeaders(t *testing.T) {
 	require.NoError(t, err)
 	for _, path := range []string{"/huginn/v1/chat/completions", "/huginn/v1/responses", "/huginn/v1/embeddings", "/huginn/v1/messages", "/huginn/p/{driver}/{path}"} {
 		op := doc.Paths.Value(path).Post
-		for _, name := range []string{"Odin-Trace", "Odin-Trace-Id", "Odin-Parent-Id", "Odin-Session-Id", "Odin-Prompt", "Odin-Tag-{name}"} {
+		for _, name := range []string{"Odin-Trace", "Odin-Trace-Id", "Odin-Parent-Id", "traceparent", "Odin-Session-Id", "Odin-Prompt", "Odin-Tag-{name}"} {
 			p := op.Parameters.GetByInAndName("header", name)
 			if assert.NotNil(t, p, "%s %s", path, name) {
 				assert.NotEmpty(t, p.Description, "%s %s", path, name)

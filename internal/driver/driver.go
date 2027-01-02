@@ -139,6 +139,8 @@ type Model struct {
 	ContextTokens int64              `json:"context_tokens"`
 	OutputTokens  int64              `json:"output_tokens"`
 	Prices        map[string][]Price `json:"prices"` // by unit
+	// Efforts are the levels of reasoning_effort that a translated chat may ask of the model.
+	Efforts []string `json:"-"`
 }
 
 // Price is Credits (millionths of a US dollar) for each Per units, from TierFrom input tokens.

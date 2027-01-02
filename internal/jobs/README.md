@@ -10,7 +10,7 @@ The service `jobs`: the jobs (calls whose result comes later) and the files a ca
 | `run.go` | the questions to a provider, the result, the end of a job |
 | `files.go` | the routes, who may do what, open and complete a file |
 | `remove.go` | removal of one file, of a deleted owner's files, and the timer |
-| `objects.go` | the object store: signed addresses, size, copy (with `minio-go`, which `pkg/blob` already uses) |
+| `objects.go` | the object store: signed addresses, size, copy, in the words of this package over `pkg/blob` |
 
 ## Use
 

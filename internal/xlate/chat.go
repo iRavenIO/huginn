@@ -12,6 +12,7 @@ type Chat struct {
 	Stream, IncludeUsage bool
 	MaxTokens            int64 // 0 when the request sets none
 	Temperature, TopP    *json.Number
+	Effort               string // reasoning_effort, or "" when the request sets none
 	Stop                 []string
 	User                 string
 	System               []string // the texts of the system and developer messages that come first
@@ -82,10 +83,11 @@ func (c *Chat) settings(f fields) error {
 	var stop json.RawMessage
 	var options json.RawMessage
 	var older int64
+	var effort *string
 	var parallel = true
 	n := 1
 	for name, v := range map[string]any{"stream": &c.Stream, "max_completion_tokens": &c.MaxTokens, "max_tokens": &older,
-		"temperature": &c.Temperature, "top_p": &c.TopP, "stop": &stop, "user": &c.User, "stream_options": &options,
+		"temperature": &c.Temperature, "top_p": &c.TopP, "reasoning_effort": &effort, "stop": &stop, "user": &c.User, "stream_options": &options,
 		"parallel_tool_calls": &parallel, "n": &n} {
 		if err := f.take(name, v); err != nil {
 			return err
@@ -101,6 +103,12 @@ func (c *Chat) settings(f fields) error {
 		return driver.Invalid("max_tokens")
 	}
 	c.OneToolOnly = !parallel
+	if effort != nil {
+		if *effort == "" {
+			return driver.Invalid("reasoning_effort")
+		}
+		c.Effort = *effort
+	}
 	for name, values := range map[string][]string{"store": {"false"}, "logprobs": {"false"}, "presence_penalty": {"0"},
 		"frequency_penalty": {"0"}, "response_format": {`{"type":"text"}`}, "modalities": {`["text"]`},
 		"service_tier": {`"auto"`, `"default"`}} {

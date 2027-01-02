@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -162,6 +163,13 @@ func newHarness(t *testing.T) *harness {
 
 	h.issuer = testkit.NewIssuer(t, h.cache, clock.System{})
 	h.queue = testkit.Queue(h.issuer.Tenant, testkit.Clock(time.Now()))
+	records, err := queue.Open(env.Var("ODIN_QUEUE_URL"), h.issuer.Tenant)
+	require.NoError(t, err)
+	t.Cleanup(records.Close)
+	// The consumer of a release before, which is taken over as it stands.
+	_, err = h.js.CreateOrUpdateConsumer(ctx, stream, jetstream.ConsumerConfig{Durable: "huginn-meter-test",
+		FilterSubject: "htest." + name, AckPolicy: jetstream.AckExplicitPolicy, AckWait: time.Minute, MaxDeliver: -1, MaxAckPending: 4000})
+	require.NoError(t, err)
 	base, err := meterkeys.New(h.cache, h.clock)
 	require.NoError(t, err)
 	h.keys, err = meterkeys.NewWithPrefix(base, "t"+name)
@@ -175,7 +183,7 @@ func newHarness(t *testing.T) *harness {
 	})
 	writes := &catalog.Service{Store: h.rows, Drivers: driver.NewRegistry(), Queue: h.queue, Clock: clock.System{},
 		Publish: &catalog.Publisher{Store: h.rows, Cache: prefixed{h.cache, "t" + name}, Drivers: driver.NewRegistry(), Clock: clock.System{}}}
-	h.s = &Service{Meter: h.keys, Catalog: writes, Stream: h.js, Queue: h.queue, Clock: h.clock, Tenant: h.issuer.Tenant,
+	h.s = &Service{Meter: h.keys, Catalog: writes, Records: records, Queue: h.queue, Clock: h.clock, Tenant: h.issuer.Tenant,
 		Trace:    func(context.Context) (*ch.Conn, error) { return h.db, nil },
 		Zone:     func() (*time.Location, error) { return time.UTC, nil },
 		Database: "huginn_t_" + name, StreamName: stream, Subject: "htest." + name, Consumer: "huginn-meter-test",
@@ -231,7 +239,46 @@ func (h *harness) record(t *testing.T, uses ...use) {
 	for _, u := range uses {
 		h.publish(t, u)
 	}
-	require.NoError(t, h.s.RecordBatch(context.Background()))
+	h.write(t)
+}
+
+// write runs the recorder until nothing waits.
+func (h *harness) write(t *testing.T) {
+	t.Helper()
+	h.recorder(t, func() bool {
+		age, err := h.s.Behind(context.Background())
+		return err == nil && age == 0
+	})
+}
+
+// failed runs the recorder until it has tried to write and could not. The record still waits then.
+func (h *harness) failed(t *testing.T) {
+	t.Helper()
+	given := h.s.Trace
+	defer func() { h.s.Trace = given }()
+	var away, asked atomic.Int64
+	h.s.Trace = func(ctx context.Context) (*ch.Conn, error) {
+		db, err := given(ctx)
+		if asked.Add(1); err != nil {
+			away.Add(1)
+		}
+		return db, err
+	}
+	// It asks for the store before a batch and for the batch, so a third time says that the batch is over.
+	h.recorder(t, func() bool { return away.Load() > 0 || asked.Load() > 2 })
+	age, err := h.s.Behind(context.Background())
+	require.NoError(t, err)
+	assert.Positive(t, age, "a record that was not written is not acknowledged")
+}
+
+// recorder runs the recorder until something is so.
+func (h *harness) recorder(t *testing.T, until func() bool) {
+	t.Helper()
+	ctx, stop := context.WithCancel(context.Background())
+	ended := make(chan struct{})
+	go func() { defer close(ended); h.s.Record(ctx) }()
+	defer func() { stop(); <-ended }()
+	require.Eventually(t, until, 20*time.Second, 10*time.Millisecond, "the usage is not written")
 }
 
 func (h *harness) count(t *testing.T) (rows, credits uint64) {
@@ -322,7 +369,7 @@ func TestUsage_EventTwice_OneRow(t *testing.T) {
 	h.record(t, u, u) // in one batch
 	h.record(t, u)    // in another
 	// The meter after a restart.
-	h.s = &Service{Trace: h.s.Trace, Stream: h.s.Stream, Queue: h.s.Queue, Tenant: h.s.Tenant, Database: h.s.Database,
+	h.s = &Service{Trace: h.s.Trace, Records: h.s.Records, Queue: h.s.Queue, Tenant: h.s.Tenant, Database: h.s.Database,
 		StreamName: h.s.StreamName, Subject: h.s.Subject, Consumer: h.s.Consumer}
 	h.record(t, u)
 	rows, credits := h.count(t)
@@ -345,19 +392,23 @@ func TestUsage_AckAfterInsertAndPoisonAlone(t *testing.T) {
 	h.publish(t, use{call: "cal_1", user: "usr_0000000000000000000000000a", credits: 1})
 	good := h.s.Database
 	h.s.Database = good + "_missing"
-	require.Error(t, h.s.RecordBatch(context.Background()))
-	age, err := h.s.Behind(context.Background())
-	require.NoError(t, err)
-	assert.Positive(t, age, "a record that was not written is not acknowledged")
+	h.failed(t)
 	h.s.Database = good
-	_, err = h.js.Publish(context.Background(), h.s.Subject, []byte(`{"v":1}`))
+	_, err := h.js.Publish(context.Background(), h.s.Subject, []byte(`{"v":1}`))
+	require.NoError(t, err)
+	// And one that is a message of this installation, but no record of usage.
+	bad, err := queue.Envelope(h.issuer.Tenant, "odin.huginn.call.settled", queue.Actor{}, map[string]any{"call": ""}, time.Now())
+	require.NoError(t, err)
+	b, err := json.Marshal(bad)
+	require.NoError(t, err)
+	_, err = h.js.Publish(context.Background(), h.s.Subject, b)
 	require.NoError(t, err)
 	h.publish(t, use{call: "cal_2", user: "usr_0000000000000000000000000a", credits: 2})
-	require.NoError(t, h.s.RecordBatch(context.Background()))
-	assert.EqualValues(t, 1, h.s.Dropped.Load())
-	require.Len(t, h.queue.Sent("odin.huginn.alert.raised"), 1, "the refused message raises an alert")
+	h.write(t)
+	assert.EqualValues(t, 2, h.s.Dropped.Load())
+	require.Len(t, h.queue.Sent("odin.huginn.alert.raised"), 2, "each refused message raises an alert")
 	rows, _ := h.count(t)
-	assert.GreaterOrEqual(t, rows, uint64(1)) // cal_1 comes again after its delay
+	assert.EqualValues(t, 2, rows, "cal_1 came again after its delay")
 }
 
 func TestReaper_DeadGatewayWithinAMinute(t *testing.T) {
@@ -534,7 +585,7 @@ func TestRebuild_WaitsWhileClickHouseDown(t *testing.T) {
 		assert.False(t, ready)
 	}
 	h.publish(t, use{call: "cal_1", user: "usr_0000000000000000000000000a", credits: 1})
-	require.Error(t, h.s.RecordBatch(ctx), "without a trace store the message stays")
+	h.failed(t) // without a trace store the message stays
 	h.s.Trace = func(context.Context) (*ch.Conn, error) { return h.db, nil }
 	h.s.MaxBehind = time.Nanosecond
 	require.ErrorIs(t, h.s.Rebuild(ctx), errNotYet, "a record waits too long")

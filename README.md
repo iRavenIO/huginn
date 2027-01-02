@@ -106,6 +106,10 @@ Each copy of `catalog` and `meter` is a sender of its own and needs:
 
 An installation key with the scope `act_for_user` names a user in the header `odin-user`. The call is then bound to that user: the ceilings of the user and of their groups apply, the key sees the names the user sees, and rules see the user's role, groups and attributes. The role gives the key no permission. Heimdall publishes a record of each active user; without one the call is refused with `403 forbidden`. A key that names no user sees every name.
 
+## The trace of a call
+
+A call joins a trace with `Odin-Trace-Id` and `Odin-Parent-Id`. Without both, the standard header `traceparent` (W3C Trace Context) does the same, so a call of a program that uses OpenTelemetry stands under its span. A header without the right form is ignored, and the call goes on. Nothing of a trace is sent to a provider, and the sampled flag does not change what is kept.
+
 ## Refused calls
 
 A rule holds however a model is asked for: by its slug it is judged for every name that holds the model, and a user's own key has the role, groups and attributes of its user for the rules alone. A signed-in user's token may leave attributes out; a rule that reads one then takes them from Heimdall's published record, and without the record the call is refused with `403 forbidden`.

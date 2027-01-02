@@ -77,6 +77,9 @@ func fromChat(body []byte) ([]byte, error) {
 	case c.OneToolOnly:
 		return nil, driver.Unsupported("parallel_tool_calls")
 	}
+	if c.Effort != "" {
+		return nil, driver.Unsupported("reasoning_effort")
+	}
 	out := request{Contents: []content{}}
 	if len(c.System) > 0 {
 		out.System = &content{}

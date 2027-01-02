@@ -40,6 +40,11 @@ The public address is `https://api.anthropic.com`. Pages read on 2026-12-23:
 - https://platform.claude.com/docs/en/api/messages/batches/results.md
 - https://platform.claude.com/docs/en/build-with-claude/batch-processing.md
 
+On 2027-01-02:
+
+- https://platform.claude.com/docs/en/build-with-claude/effort
+- https://platform.claude.com/docs/en/api/versioning
+
 ## The batch
 
 - `POST /v1/messages/batches`, then `GET /v1/messages/batches/{id}` until `processing_status` is `ended`; `POST .../{id}/cancel`. The results are read from `results_url`, a line a request.
@@ -50,6 +55,8 @@ The public address is `https://api.anthropic.com`. Pages read on 2026-12-23:
 ## Rules
 
 - Refused, since the units cannot count it: `speed` other than standard, `inference_geo` other than global, `fallbacks`, server tools (search, code execution and every tool not known to run at the caller), compaction, and `cache_control` with a life of one hour.
+- A chat's `reasoning_effort` becomes `output_config.effort`. The models of `known.go` take `low`, `medium`, `high`, `xhigh` and `max`. Every other value, `none` and `minimal` too, and every level for a model that is not in the list, is refused with `details.feature: reasoning_effort` and the value. No level is raised or lowered without a word.
+- A chat with `temperature` or `top_p` is refused by that name. The API version that the driver sends removed both, and the provider answers them with an error on every model.
 - A native request goes to `v1/messages` only.
 - A write to the cache for one hour that the provider reports anyway counts as 8/5 write tokens, the ratio of the two prices.
 - When the answer lists `iterations`, their sum counts if it is larger than the totals.
