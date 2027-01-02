@@ -430,3 +430,31 @@ func TestTrace_LevelLoweredDuringTheCallCounts(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Empty(t, got[0].Input+got[0].Output)
 }
+
+// A program that is not Odin's own says where its call belongs in the standard header. The call of it and a refused one stand under that
+// span, and a broken header costs the call nothing.
+func TestTrace_StandardHeader(t *testing.T) {
+	const trace, span = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
+	const good = "00-" + trace + "-" + span + "-00"
+	h := content(t)
+	for _, c := range []struct {
+		headers       []string
+		trace, parent string
+	}{
+		{[]string{"traceparent", good}, trace, span},
+		{[]string{"traceparent", good, "Odin-Trace-Id", "mine", "Odin-Parent-Id", "above"}, "mine", "above"},
+		{[]string{"traceparent", good, "Odin-Trace-Id", "mine"}, "mine", ""},
+		{[]string{"traceparent", "00-" + trace}, "", ""},
+	} {
+		before := len(h.traces())
+		resp, body := h.call(chat, c.headers...)
+		require.Equal(t, 200, resp.StatusCode, body)
+		all := h.traces()
+		require.Len(t, all, before+1)
+		got := all[before]
+		if c.trace == "" {
+			c.trace = got.Span
+		}
+		assert.Equal(t, []string{c.trace, c.parent}, []string{got.Trace, got.Parent}, c.headers)
+	}
+}

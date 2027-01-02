@@ -59,7 +59,7 @@ func TestBuild_ChatStreamAsksForUsage(t *testing.T) {
 
 func TestBuild_DropsOdinHeadersAndCallerCredential(t *testing.T) {
 	h := http.Header{}
-	for _, n := range []string{"Authorization", "X-Api-Key", "Cookie", "Odin-User", "Odin-Trace-Id", "OpenAI-Organization", "X-Other"} {
+	for _, n := range []string{"Authorization", "X-Api-Key", "Cookie", "Odin-User", "Odin-Trace-Id", "Odin-Parent-Id", "Traceparent", "Tracestate", "Baggage", "OpenAI-Organization", "X-Other"} {
 		h.Set(n, "caller-value")
 	}
 	h.Set("X-Client-Request-Id", "abc")

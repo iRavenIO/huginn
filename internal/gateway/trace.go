@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
@@ -402,6 +403,23 @@ var (
 	traceID = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,64}$`)
 )
 
+// traceparent is the header of the W3C Trace Context. A version later than 00 may have more parts after these four.
+var traceparent = regexp.MustCompile(`^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}(-.*)?$`)
+
+// standard gives the trace and the parent of a request that has the standard header and none of Odin's own two for them.
+// A header that does not have its form says nothing, and the call goes on.
+func standard(h http.Header) (trace, parent string) {
+	given := h.Values("traceparent")
+	if len(h.Values("Odin-Trace-Id")) > 0 || len(h.Values("Odin-Parent-Id")) > 0 || len(given) != 1 {
+		return "", ""
+	}
+	m := traceparent.FindStringSubmatch(given[0])
+	if m == nil || m[1] == "ff" || m[1] == "00" && m[4] != "" || strings.Trim(m[2], "0") == "" || strings.Trim(m[3], "0") == "" {
+		return "", ""
+	}
+	return m[2], m[3]
+}
+
 func firedGuards(list []guards.Fired) []any {
 	out := []any{}
 	for _, f := range list {
@@ -495,6 +513,9 @@ func (c *call) job(out []byte) *traceJob {
 	}
 	if c.retry != "" {
 		rec.Meta["retry"] = c.retry
+	}
+	if trace, parent := standard(h); trace != "" {
+		rec.Trace, rec.Parent = trace, parent
 	}
 	if rec.Trace == "" {
 		rec.Trace = c.id
