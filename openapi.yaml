@@ -3434,6 +3434,7 @@ components:
         credits: {"type": "integer", "format": "int64"}
         guard_credits: {"type": "integer", "format": "int64"}
         run_ceiling: {"type": "integer", "format": "int64", "description": "The ceiling of the run that the call was held against; 0 on a call without one."}
+        retry: {"type": "string", "enum": ["", "no", "yes", "after"], "description": "What a refused call was told of sending it again, as in Odin-Retry; empty on every other row."}
         stands_for: {"type": "integer", "description": "How many refused calls with nothing held the row is for; 0 on every other row."}
         saved_credits: {"type": "integer", "format": "int64"}
         tags: {"type": ["object", "null"], "additionalProperties": {"type": "string"}}
@@ -3476,6 +3477,7 @@ components:
         - "guard_credits"
         - "stands_for"
         - "run_ceiling"
+        - "retry"
         - "saved_credits"
         - "tags"
         - "job"
