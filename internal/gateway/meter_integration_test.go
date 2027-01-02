@@ -140,7 +140,7 @@ func TestCall_ToRowToUsage(t *testing.T) {
 	db := env.ClickHouse("default")
 	require.NoError(t, db.Exec(ctx, "CREATE DATABASE huginn_t_"+name))
 	t.Cleanup(func() { assert.NoError(t, db.Exec(ctx, "DROP DATABASE huginn_t_"+name+" SYNC")) })
-	for _, part := range []string{"0001_usage.sql", "0002_stands_for.sql", "0003_refused_by.sql", "0004_run.sql"} {
+	for _, part := range []string{"0001_usage.sql", "0002_stands_for.sql", "0003_refused_by.sql", "0004_run.sql", "0005_retry.sql"} {
 		body, err := os.ReadFile("../../migrations/clickhouse/" + part)
 		require.NoError(t, err)
 		text := string(body)

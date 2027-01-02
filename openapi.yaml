@@ -2318,41 +2318,93 @@ paths:
           headers:
             Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
             Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
         "400":
           description: "invalid_request (details.field); catalogue_invalid (details.rule, details.ids)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "401":
           description: "unauthenticated, invalid_token"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "403":
           description: "forbidden, override_not_allowed, rule_refused (details.reason)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "404":
           description: "not_found, name_not_found"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "413":
           description: "body_too_large"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "429":
           description: "rate_limited (with Retry-After; details.subject_kind and details.limit), ceiling_reached"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "500":
           description: "internal_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "502":
           description: "upstream_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "503":
           description: "cache_unavailable, meter_unavailable, store_unavailable (details.store), queue_unavailable, key_service_unavailable, model_unavailable (with Retry-After when a provider's limits a minute leave no candidate), price_missing"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "504":
           description: "upstream_timeout"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         default:
           description: "any other error, in the same form"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/responses:
     post:
@@ -2394,41 +2446,93 @@ paths:
           headers:
             Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
             Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
         "400":
           description: "invalid_request (details.field); catalogue_invalid (details.rule, details.ids)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "401":
           description: "unauthenticated, invalid_token"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "403":
           description: "forbidden, override_not_allowed, rule_refused (details.reason)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "404":
           description: "not_found, name_not_found"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "413":
           description: "body_too_large"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "429":
           description: "rate_limited (with Retry-After; details.subject_kind and details.limit), ceiling_reached"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "500":
           description: "internal_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "502":
           description: "upstream_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "503":
           description: "cache_unavailable, meter_unavailable, store_unavailable (details.store), queue_unavailable, key_service_unavailable, model_unavailable (with Retry-After when a provider's limits a minute leave no candidate), price_missing"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "504":
           description: "upstream_timeout"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         default:
           description: "any other error, in the same form"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/messages:
     post:
@@ -2469,41 +2573,93 @@ paths:
           headers:
             Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
             Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
         "400":
           description: "invalid_request (details.field); catalogue_invalid (details.rule, details.ids)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "401":
           description: "unauthenticated, invalid_token"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "403":
           description: "forbidden, override_not_allowed, rule_refused (details.reason)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "404":
           description: "not_found, name_not_found"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "413":
           description: "body_too_large"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "429":
           description: "rate_limited (with Retry-After; details.subject_kind and details.limit), ceiling_reached"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "500":
           description: "internal_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "502":
           description: "upstream_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "503":
           description: "cache_unavailable, meter_unavailable, store_unavailable (details.store), queue_unavailable, key_service_unavailable, model_unavailable (with Retry-After when a provider's limits a minute leave no candidate), price_missing"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "504":
           description: "upstream_timeout"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         default:
           description: "any other error, in the same form"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/embeddings:
     post:
@@ -2539,41 +2695,93 @@ paths:
           headers:
             Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
             Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
         "400":
           description: "invalid_request (details.field); catalogue_invalid (details.rule, details.ids)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "401":
           description: "unauthenticated, invalid_token"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "403":
           description: "forbidden, override_not_allowed, rule_refused (details.reason)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "404":
           description: "not_found, name_not_found"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "413":
           description: "body_too_large"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "429":
           description: "rate_limited (with Retry-After; details.subject_kind and details.limit), ceiling_reached"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "500":
           description: "internal_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "502":
           description: "upstream_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "503":
           description: "cache_unavailable, meter_unavailable, store_unavailable (details.store), queue_unavailable, key_service_unavailable, model_unavailable (with Retry-After when a provider's limits a minute leave no candidate), price_missing"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "504":
           description: "upstream_timeout"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         default:
           description: "any other error, in the same form"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   "/huginn/p/{driver}/{path}":
     post:
@@ -2611,41 +2819,93 @@ paths:
           headers:
             Odin-Run-Ceiling-In-Force: {"$ref": "#/components/headers/RunCeiling"}
             Odin-Run-Ceiling-Left: {"$ref": "#/components/headers/RunLeft"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content:
             application/json: {"schema": {"type": "object", "additionalProperties": true}}
             text/event-stream: {"schema": {"type": "string"}}
         "400":
           description: "invalid_request (details.field); catalogue_invalid (details.rule, details.ids)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "401":
           description: "unauthenticated, invalid_token"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "403":
           description: "forbidden, override_not_allowed, rule_refused (details.reason)"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "404":
           description: "not_found, name_not_found"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "413":
           description: "body_too_large"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "429":
           description: "rate_limited (with Retry-After; details.subject_kind and details.limit), ceiling_reached"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "500":
           description: "internal_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "502":
           description: "upstream_error"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "503":
           description: "cache_unavailable, meter_unavailable, store_unavailable (details.store), queue_unavailable, key_service_unavailable, model_unavailable (with Retry-After when a provider's limits a minute leave no candidate), price_missing"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         "504":
           description: "upstream_timeout"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
         default:
           description: "any other error, in the same form"
+          headers:
+            Odin-Retry: {"$ref": "#/components/headers/Retry"}
+            Odin-Tried: {"$ref": "#/components/headers/Tried"}
+            Odin-Tried-Others: {"$ref": "#/components/headers/TriedOthers"}
+            Retry-After: {"$ref": "#/components/headers/RetryAfter"}
           content: {"application/json": {"schema": {"$ref": "#/components/schemas/DoorError"}}}
   /huginn/v1/models:
     get:
@@ -2680,6 +2940,10 @@ components:
   headers:
     RunCeiling: {"description": "the ceiling in credits of the run that the call belongs to; not sent for a call outside a run or for a run without a ceiling. A refusal carries it too.", "schema": {"type": "integer", "format": "int64"}}
     RunLeft: {"description": "sent with Odin-Run-Ceiling-In-Force: the ceiling less what the run has spent and what its calls hold, this one included, as it was before the body", "schema": {"type": "integer", "format": "int64"}}
+    Retry: {"description": "whether the same call may be sent again. no: it will be refused again; yes: at once; after: after the seconds of Retry-After, which is then there", "schema": {"type": "string", "enum": ["no", "yes", "after"]}}
+    RetryAfter: {"description": "seconds; sent with Odin-Retry: after", "schema": {"type": "integer", "minimum": 1}}
+    Tried: {"description": "how many tries at providers this call made", "schema": {"type": "integer", "minimum": 0}}
+    TriedOthers: {"description": "1 when more than one route was tried; else it is not sent", "schema": {"type": "string", "enum": ["1"]}}
   securitySchemes: {"bearer": {"type": "http", "scheme": "bearer", "description": "A user's access token or a key. Another application that signed a user in needs the scope huginn.call and reaches the gateway and usage/me only."}}
   schemas:
     RunFrame:

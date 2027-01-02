@@ -79,6 +79,7 @@ type Result struct {
 	NoPrice    []string
 	Busy       bool
 	Framed     bool
+	Opens      time.Duration // until the first of the open routes that were left out may be asked; 0 when there is none
 }
 
 // Asker is what of a caller decides whether a model's slug may be asked for.
@@ -298,7 +299,13 @@ func usable(i *catalog.Index, m *domain.DocModel, policy string, q Query, out *R
 		if q.State != nil {
 			state = q.State(r.ID)
 		}
-		if state.Open && !state.Due(q.Now) || policy == "split" && r.Weight <= 0 {
+		if policy == "split" && r.Weight <= 0 {
+			continue
+		}
+		if wait := state.Wait(q.Now); wait > 0 {
+			if out.Opens == 0 || wait < out.Opens {
+				out.Opens = wait
+			}
 			continue
 		}
 		cost, ok := price(r, m, q)

@@ -89,6 +89,30 @@ A rule holds however a model is asked for: by its slug it is judged for every na
 
 A call that a rule, a guard, a ceiling, a limit or the lack of a model refuses is recorded and traced, without its question. Floods are counted as one record a minute for each key, name and code (`stands_for`). `GET /huginn/v1/usage` gives `refused` next to `calls`.
 
+## Sending a refused call again
+
+Huginn tries again by itself and goes on to other providers. So every refusal at an address that a provider's library calls says whether it helps to send the same call again. The body of a refusal and its status are as they were.
+
+| Header | Values |
+|---|---|
+| `odin-retry` | `no`: the call will be refused again. `yes`: send it again at once. `after`: send it again after the seconds of `Retry-After`, which is then always there |
+| `odin-tried` | how many tries at providers this call made. An answer that is no refusal has it too |
+| `odin-tried-others` | `1` when more than one route was tried |
+
+| Refusal | `odin-retry` |
+|---|---|
+| a bad request, an unknown name, no right, a rule, a guard, a missing price, a need that no route meets | `no` |
+| a ceiling | `after` when its window ends within a day, else `no`; `no` for the ceiling of a run |
+| a limit a minute, calls at once | `after` |
+| a store, the meter or the queue does not answer | `after`, 1 second |
+| every route failed or is left out after faults | `after`, with the time until the first of them is asked again |
+| a provider's own refusal, passed on as it is | `no` for a status from 400 to 499 but 408 and 429, else `after`, with the provider's own seconds |
+| the body did not arrive whole or in time | `yes` |
+
+When a stream has begun, its headers are gone. Then the last event holds the same in the `details` of its error: `retry`, `retry_after`, `tried` and `tried_others`. Every door with streams has that place. Only a compressed stream has no such event: it is cut.
+
+The record of a refused call has `retry` and `tries`, and its trace has `retry` among its facts (`meta`).
+
 ## Another application
 
 An application that signed a user in calls the gateway with that user's token when it was granted `huginn.call` (the admin puts the scope in the application's client, and the user agrees on the consent page). The call is counted for the user, under the ceilings of the user and of their groups, and recorded with the application's client id. Besides the gateway it reaches `usage/me`, with the user's own amounts, and no route of the panel.

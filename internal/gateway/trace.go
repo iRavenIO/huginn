@@ -493,6 +493,9 @@ func (c *call) job(out []byte) *traceJob {
 	if c.full != nil && c.errorCode == "ceiling_reached" {
 		rec.Ceiling = &traceCeiling{c.full.Kind, c.full.Window}
 	}
+	if c.retry != "" {
+		rec.Meta["retry"] = c.retry
+	}
 	if rec.Trace == "" {
 		rec.Trace = c.id
 	}

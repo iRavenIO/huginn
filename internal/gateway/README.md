@@ -14,6 +14,7 @@ product that keeps traces.
 | `guard.go` | the guards of a call: the input (step 7), the output (step 13) and keeping a held stream alive |
 | `looking.go` | the time the pattern guards may look: 15 seconds for a question, and for each look at an answer; never longer than the call lives |
 | `health.go` | what a try told about its route, the split counters, and clearing alerts when the thing is gone |
+| `retry.go` | whether a refused call may be sent again: one table, and the headers that say it |
 | `limits.go` | the limits of a call and of its provider, and the alerts of ceilings and prices |
 | `run.go` | the ceiling of one run, by the credential of a run or else by the tag `run`, the header `odin-run-ceiling`, and the two headers that tell it back |
 | `trace.go` | the level of a call, the record sent to Saga, its bounds |

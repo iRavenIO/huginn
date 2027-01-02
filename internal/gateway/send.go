@@ -460,6 +460,7 @@ func (c *call) run(ctx context.Context, cancel context.CancelCauseFunc) {
 		c.refuse(c.noRoom())
 		return
 	}
+	c.again.after = c.nextRoute()
 	code := "upstream_error"
 	if timedOut {
 		code = "upstream_timeout"
@@ -516,6 +517,7 @@ func (c *call) left(ctx context.Context, sent bool) {
 		c.refuse(errs.New("model_unavailable"))
 	default:
 		c.errorCode = "caller_gone"
+		c.tellRetry(retryYes, 0)
 		c.w.WriteHeader(499)
 	}
 }
@@ -524,6 +526,7 @@ func (c *call) left(ctx context.Context, sent bool) {
 func (c *call) served() {
 	c.w.Header().Set("Odin-Served-Model", c.current.Model.Slug)
 	c.w.Header().Set("Odin-Served-Provider", c.current.Provider.Name)
+	c.tellTried()
 }
 
 // returnRefusal answers the provider's own status and body, as far as the driver lets the caller read it.
@@ -544,6 +547,8 @@ func (c *call) returnRefusal(d driver.Driver, resp *http.Response) {
 		return
 	}
 	c.served()
+	own := ofProvider(a.Status(), resp.Header.Get("Retry-After"))
+	c.tellRetry(own.retry, own.after)
 	c.tr.encoded = encoded(resp)
 	c.answerHeader(a)
 	c.w.WriteHeader(a.Status())
@@ -796,7 +801,7 @@ func (c *call) event(e *errs.Error, stream bool) {
 		name = "error"
 	}
 	_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(c.writeTime()))
-	out := driver.FormatEvent(name, c.errorBody(e))
+	out := driver.FormatEvent(name, c.errorBody(c.inStream(e)))
 	n, _ := c.w.Write(out)
 	c.sent(out[:n])
 	_ = http.NewResponseController(c.w).Flush()
@@ -816,6 +821,7 @@ func (c *call) broke(ctx context.Context, t *try, begun, stream bool) {
 	case ctx.Err() != nil:
 		c.errorCode = "caller_gone"
 		if !begun {
+			c.tellRetry(retryYes, 0)
 			c.w.WriteHeader(499)
 		}
 		return

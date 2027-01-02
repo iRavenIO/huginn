@@ -226,28 +226,46 @@ func (g *Gateway) transportFor(allow, plain bool) *http.Transport {
 // doorRule is who may call: a signed-in user, a key with the scope huginn.call, or a run of a user with that scope.
 var doorRule = authz.Rule{AllowUser: true, Permission: scope, UserScope: scope, Run: true}
 
+const modelsPath = "/huginn/v1/models"
+
+var callDoors = []struct {
+	path string
+	door driver.Door
+}{
+	{"/huginn/v1/chat/completions", driver.DoorOpenAIChat},
+	{"/huginn/v1/responses", driver.DoorOpenAIResponses},
+	{"/huginn/v1/embeddings", driver.DoorEmbeddings},
+	{"/huginn/v1/messages", driver.DoorAnthropicMessages},
+	{"/huginn/p/{driver}/{path...}", driver.DoorNative},
+}
+
+// isDoor tells whether the library of a provider calls this path.
+func isDoor(path string) bool {
+	if path == modelsPath || strings.HasPrefix(path, "/huginn/p/") {
+		return true
+	}
+	for _, d := range callDoors {
+		if path == d.path {
+			return true
+		}
+	}
+	return false
+}
+
 // Register adds the doors. A script of an application calls them, so each is open to the origins that the
 // clients list; no other route of Huginn is.
 func (g *Gateway) Register(rt *authz.Router) {
-	for _, d := range []struct {
-		path string
-		door driver.Door
-	}{
-		{"/huginn/v1/chat/completions", driver.DoorOpenAIChat},
-		{"/huginn/v1/responses", driver.DoorOpenAIResponses},
-		{"/huginn/v1/embeddings", driver.DoorEmbeddings},
-		{"/huginn/v1/messages", driver.DoorAnthropicMessages},
-		{"/huginn/p/{driver}/{path...}", driver.DoorNative},
-	} {
+	for _, d := range callDoors {
 		rt.Handle("POST "+d.path, func(w http.ResponseWriter, r *http.Request) error {
 			g.Handle(w, r, d.door)
 			return nil
 		}, doorRule, httpx.OtherOrigins())
 	}
-	rt.Handle("GET /huginn/v1/models", g.models, doorRule, httpx.OtherOrigins())
+	rt.Handle("GET "+modelsPath, g.models, doorRule, httpx.OtherOrigins())
 }
 
-// APIKey reads the header x-api-key as a bearer key, for libraries of the Messages format.
+// APIKey reads the header x-api-key as a bearer key, for libraries of the Messages format. It also stands before the
+// sign-in, so what is refused there gets the headers of retry.go here.
 func APIKey(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.Header.Get("X-Api-Key")
@@ -257,6 +275,9 @@ func APIKey(next http.Handler) http.Handler {
 			if r.Header.Get("Authorization") == "" && strings.HasPrefix(key, "odk_") {
 				r.Header.Set("Authorization", "Bearer "+key)
 			}
+		}
+		if isDoor(r.URL.Path) {
+			w = &advised{ResponseWriter: w}
 		}
 		next.ServeHTTP(w, r)
 	})
