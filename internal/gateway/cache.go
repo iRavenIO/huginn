@@ -259,6 +259,7 @@ func (c *call) serveHit() {
 	h.Set("Odin-Cache", "hit")
 	h.Set("Odin-Served-Model", e.Model)
 	h.Set("Odin-Served-Provider", e.ServedName)
+	c.tellTried()
 	h.Set("Content-Type", e.ContentType)
 	rc := http.NewResponseController(c.w)
 	_ = rc.SetWriteDeadline(time.Now().Add(c.writeTime()))

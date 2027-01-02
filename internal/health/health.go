@@ -76,6 +76,14 @@ type State struct {
 // Due tells whether an open route may be probed.
 func (s State) Due(now time.Time) bool { return s.Open && !now.Before(s.due) }
 
+// Wait is how long an open route is not asked, and 0 for one that may be.
+func (s State) Wait(now time.Time) time.Duration {
+	if !s.Open {
+		return 0
+	}
+	return max(s.due.Sub(now), 0)
+}
+
 // Store reads and writes the shared state, and keeps the last view of it in memory.
 type Store struct {
 	cache  cache.Client

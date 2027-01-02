@@ -10,6 +10,7 @@ The tables of Huginn in the trace store (ClickHouse).
 | `0002_stands_for.sql` | the number of refused calls that one row is for |
 | `0003_refused_by.sql` | the ceiling's cell that refused a call |
 | `0004_run.sql` | the counter of the run that a call belongs to, and its ceiling |
+| `0005_retry.sql` | what a refused call was told of sending it again |
 
 ## Use
 

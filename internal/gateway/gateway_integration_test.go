@@ -661,7 +661,8 @@ func TestCall_AllFailed_502_504(t *testing.T) {
 	assert.Contains(t, body, `"code":"upstream_error"`)
 	assert.Contains(t, body, `"tries"`)
 	assert.NotContains(t, body, "secret-")
-	h.once(1)
+	assert.Equal(t, []string{"after", "1", "2", "1"}, told(resp))
+	assert.Equal(t, "after", h.once(1)[0]["retry"])
 
 	h.whole.Store(true)
 	never := make(chan struct{})
@@ -673,6 +674,12 @@ func TestCall_AllFailed_502_504(t *testing.T) {
 	h.once(2)
 }
 
+// told is what an answer says of sending the call again.
+func told(resp *http.Response) []string {
+	h := resp.Header
+	return []string{h.Get("Odin-Retry"), h.Get("Retry-After"), h.Get("Odin-Tried"), h.Get("Odin-Tried-Others")}
+}
+
 func TestCall_TopUp_RefusedEndsStream(t *testing.T) {
 	// The estimate is the input and 10 output tokens; the ceiling leaves no room for a second step.
 	h := newHarness(t, options{limit: 60})
@@ -681,6 +688,7 @@ func TestCall_TopUp_RefusedEndsStream(t *testing.T) {
 	resp, body := h.call(`{"model":"house","stream":true,"max_tokens":10,"messages":[{"role":"user","content":"hi"}]}`)
 	assert.Equal(t, 200, resp.StatusCode)
 	assert.Contains(t, body, `"code":"ceiling_reached"`)
+	assert.Contains(t, body, `"tried":1`)
 	assert.NotContains(t, body, "never")
 	row := h.once(1)[0]
 	assert.EqualValues(t, 20, row["output_token"]) // what was produced is paid for, past the ceiling
@@ -921,6 +929,7 @@ func TestHeaders_Answer(t *testing.T) {
 	assert.Equal(t, "alpha", resp.Header.Get("Odin-Served-Provider"))
 	assert.Equal(t, "off", resp.Header.Get("Odin-Cache"))
 	assert.Equal(t, "application/json", resp.Header.Get("Content-Type"))
+	assert.Equal(t, []string{"", "", "1", ""}, told(resp))
 }
 
 func TestBodyTooLarge(t *testing.T) {

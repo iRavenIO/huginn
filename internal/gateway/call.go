@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -93,7 +92,10 @@ type call struct {
 	firstByte time.Duration
 	took      time.Duration // of the whole call, read once for its usage and its trace
 	errorCode string
-	status    string // ok, error or refused
+	// again is what this call knows of its refusal beyond the code, and retry what its caller was told.
+	again  again
+	retry  string
+	status string // ok, error or refused
 
 	tr tracing
 	// ctx ends when the caller leaves or the service stops.
@@ -232,6 +234,7 @@ func (c *call) body(limit int64) ([]byte, error) {
 			_ = rc.SetReadDeadline(time.Time{})
 			return out.Bytes(), nil
 		case err != nil:
+			c.again.retry = retryYes // it did not arrive whole or in time
 			return nil, errs.New("invalid_request", map[string]any{"field": "body"})
 		}
 	}
@@ -495,7 +498,12 @@ func (c *call) candidates() error {
 	case res.Unpriced:
 		return errs.New("price_missing")
 	case res.Framed:
+		c.again.retry = retryNo
 		return errs.New("model_unavailable", map[string]any{"reason": "frame"})
+	case res.Opens > 0:
+		c.again.after = seconds(res.Opens)
+	default:
+		c.again.retry = retryNo // no route does what the call needs
 	}
 	return errs.New("model_unavailable")
 }
@@ -515,6 +523,7 @@ func (c *call) chain() (*domain.DocName, error) {
 		return nil, errs.New("override_not_allowed")
 	}
 	if !ok || !m.Enabled {
+		c.again.retry = retryNo
 		return nil, errs.New("model_unavailable")
 	}
 	one := *c.found
@@ -535,9 +544,7 @@ func (c *call) refuse(err error) {
 		c.status = "refused"
 	}
 	c.failed = e
-	if s, ok := e.Details["retry_after"].(int); ok {
-		c.w.Header().Set("Retry-After", strconv.Itoa(s))
-	}
+	c.tellRetry(c.advise(e))
 	c.w.Header().Set("Content-Type", "application/json")
 	c.w.WriteHeader(e.Status)
 	body := c.errorBody(e)
@@ -646,7 +653,7 @@ func (c *call) row() map[string]any {
 		"user": c.caller.User, "groups": groups, "key": c.caller.Key, "client": c.caller.Client,
 		"caller": c.callerKind(), "name": c.found.Name, "door": string(c.req.Door), "rule": c.rule,
 		"policy": cmp.Or(c.wishes.Policy, c.found.Policy), "tries": min(len(c.tries), 255), "cached": 0, "estimated": estimated,
-		"status": c.status, "error_code": c.errorCode,
+		"status": c.status, "error_code": c.errorCode, "retry": c.retry,
 		"duration_ms": c.took.Milliseconds(), "first_byte_ms": c.firstByte.Milliseconds(),
 		"input_token": u.InputToken, "cached_input_token": u.CachedInputToken, "cache_write_token": u.CacheWriteToken,
 		"output_token": u.OutputToken, "reasoning_token": u.ReasoningToken, "image": u.Image,

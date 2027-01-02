@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,10 +73,15 @@ func TestAlerts_RouteAndModel(t *testing.T) {
 	assert.Equal(t, []string{"huginn.route.unhealthy.rte_a", "huginn.route.unhealthy.rte_b",
 		"huginn.model.unavailable.mdl_a"}, h.alerts("raised"))
 	assert.Empty(t, h.alerts("cleared"))
-	assert.Equal(t, 503, h.status(t))
+	resp, _ := h.call(chat)
+	assert.Equal(t, 503, resp.StatusCode)
+	wait, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+	require.NoError(t, err)
+	assert.Equal(t, "after", resp.Header.Get("Odin-Retry"))
+	assert.Greater(t, wait, 1, "both routes are open for longer")
 
 	// The time of the first route has passed: one call is let through, and closes it.
-	_, err := h.cache.Run(t.Context(), expire, []string{"huginn:route:{rte_a}"})
+	_, err = h.cache.Run(t.Context(), expire, []string{"huginn:route:{rte_a}"})
 	require.NoError(t, err)
 	h.refresh()
 	h.a.Script(fake.Answer{Body: ok})
