@@ -24,7 +24,6 @@
    }
   ],
   "max_completion_tokens": 50,
-  "temperature": 0.5,
   "stop": "END"
  },
  "upstream": {
@@ -51,7 +50,6 @@
     "text": "Be kind."
    }
   ],
-  "temperature": 0.5,
   "stop_sequences": [
    "END"
   ]

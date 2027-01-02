@@ -5,22 +5,27 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/iRavenIO/odin/pkg/errs"
+
 	"github.com/iRavenIO/huginn/internal/driver"
 	"github.com/iRavenIO/huginn/internal/xlate"
 )
 
 type request struct {
-	Model       string         `json:"model"`
-	MaxTokens   int64          `json:"max_tokens"`
-	System      []content      `json:"system,omitempty"`
-	Messages    []message      `json:"messages"`
-	Stream      bool           `json:"stream,omitempty"`
-	Temperature *json.Number   `json:"temperature,omitempty"`
-	TopP        *json.Number   `json:"top_p,omitempty"`
-	Stop        []string       `json:"stop_sequences,omitempty"`
-	Tools       []tool         `json:"tools,omitempty"`
-	Choice      map[string]any `json:"tool_choice,omitempty"`
-	Metadata    map[string]any `json:"metadata,omitempty"`
+	Model     string         `json:"model"`
+	MaxTokens int64          `json:"max_tokens"`
+	System    []content      `json:"system,omitempty"`
+	Messages  []message      `json:"messages"`
+	Stream    bool           `json:"stream,omitempty"`
+	Stop      []string       `json:"stop_sequences,omitempty"`
+	Tools     []tool         `json:"tools,omitempty"`
+	Choice    map[string]any `json:"tool_choice,omitempty"`
+	Metadata  map[string]any `json:"metadata,omitempty"`
+	Output    *output        `json:"output_config,omitempty"`
+}
+
+type output struct {
+	Effort string `json:"effort"`
 }
 
 type message struct {
@@ -55,20 +60,34 @@ type tool struct {
 var pictures = []string{"image/jpeg", "image/png", "image/gif", "image/webp"}
 
 // fromChat writes a chat as a request of the Messages API, which requires a limit of the output: the
-// request's own, else the known limit of the model.
+// request's own, else the known limit of the model. What the provider would answer with an error is refused here, before
+// anything is held for the call.
 func fromChat(body []byte, model string) ([]byte, error) {
 	c, err := xlate.ParseChat(body)
 	if err != nil {
 		return nil, err
 	}
-	out := request{Model: model, MaxTokens: c.MaxTokens, Stream: c.Stream, Temperature: c.Temperature, TopP: c.TopP, Stop: c.Stop}
+	switch {
+	case c.Temperature != nil:
+		return nil, driver.Unsupported("temperature")
+	case c.TopP != nil:
+		return nil, driver.Unsupported("top_p")
+	}
+	models := known()
+	i := slices.IndexFunc(models, func(m driver.Model) bool { return m.UpstreamModel == model })
+	if c.Effort != "" && (i < 0 || !slices.Contains(models[i].Efforts, c.Effort)) {
+		// Another level in its place would change what the caller pays without a word.
+		return nil, errs.New("invalid_request", map[string]any{"feature": "reasoning_effort", "value": c.Effort[:min(len(c.Effort), 64)]})
+	}
+	out := request{Model: model, MaxTokens: c.MaxTokens, Stream: c.Stream, Stop: c.Stop}
 	if out.MaxTokens == 0 {
-		models := known()
-		i := slices.IndexFunc(models, func(m driver.Model) bool { return m.UpstreamModel == model })
 		if i < 0 {
 			return nil, driver.Unsupported("max_tokens")
 		}
 		out.MaxTokens = models[i].OutputTokens
+	}
+	if c.Effort != "" {
+		out.Output = &output{c.Effort}
 	}
 	for _, s := range c.System {
 		out.System = append(out.System, content{Type: "text", Text: s})

@@ -6,6 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/iRavenIO/odin/pkg/errs"
+
 	"github.com/iRavenIO/huginn/internal/driver"
 	"github.com/iRavenIO/huginn/internal/driver/drivertest"
 )
@@ -73,7 +77,7 @@ func TestBuild_UncountableCostRefused(t *testing.T) {
 func TestTranslation_UnsupportedFeatureRefused(t *testing.T) {
 	for feature, extra := range map[string]string{
 		"n": `"n":2`, "response_format": `"response_format":{"type":"json_object"}`, "logit_bias": `"logit_bias":{"1":2}`,
-		"reasoning_effort": `"reasoning_effort":"high"`, "functions": `"functions":[]`, "Max_Tokens": `"Max_Tokens":5`,
+		"temperature": `"temperature":0`, "top_p": `"top_p":1`, "functions": `"functions":[]`, "Max_Tokens": `"Max_Tokens":5`,
 		"max_tokens": `"seed":null`,
 	} {
 		body := `{"model":"n","messages":[{"role":"user","content":"a"}],` + extra + `}`
@@ -89,6 +93,28 @@ func TestTranslation_UnsupportedFeatureRefused(t *testing.T) {
 		_, err := drivertest.Build(t, New(), drivertest.Request(driver.DoorOpenAIChat, body), "claude-up")
 		drivertest.Refused(t, err, feature)
 	}
+}
+
+func TestEffort_NoLevelIsChangedInSilence(t *testing.T) {
+	build := func(model, effort string) error {
+		body := `{"model":"n","max_tokens":5,"messages":[{"role":"user","content":"a"}],"reasoning_effort":` + effort + `}`
+		_, err := drivertest.Build(t, New(), drivertest.Request(driver.DoorOpenAIChat, body), model)
+		return err
+	}
+	for _, m := range known() {
+		require.NoError(t, build(m.UpstreamModel, `"xhigh"`), m.UpstreamModel)
+		for _, other := range []string{"none", "minimal", "High", "highest"} {
+			err := build(m.UpstreamModel, `"`+other+`"`)
+			drivertest.Refused(t, err, "reasoning_effort")
+			var e *errs.Error
+			require.ErrorAs(t, err, &e)
+			require.Equal(t, other, e.Details["value"])
+		}
+	}
+	drivertest.Refused(t, build("a-model-not-in-the-list", `"high"`), "reasoning_effort")
+	require.NoError(t, build("a-model-not-in-the-list", `null`))
+	require.Error(t, build("claude-opus-5-6", `""`))
+	require.Error(t, build("claude-opus-5-6", `3`))
 }
 
 func TestStopReasons(t *testing.T) {

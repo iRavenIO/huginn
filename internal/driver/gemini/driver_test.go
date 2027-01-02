@@ -84,7 +84,7 @@ func TestBuild_UncountableCostRefused(t *testing.T) {
 
 func TestTranslation_UnsupportedFeatureRefused(t *testing.T) {
 	for feature, extra := range map[string]string{
-		"user": `"user":"u"`, "parallel_tool_calls": `"parallel_tool_calls":false`, "seed": `"seed":1`,
+		"user": `"user":"u"`, "parallel_tool_calls": `"parallel_tool_calls":false`, "seed": `"seed":1`, "reasoning_effort": `"reasoning_effort":"low"`,
 	} {
 		_, err := drivertest.Build(t, New(), drivertest.Request(driver.DoorOpenAIChat, `{"model":"n","messages":[],`+extra+`}`), "g")
 		drivertest.Refused(t, err, feature)
