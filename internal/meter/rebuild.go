@@ -120,7 +120,7 @@ func (s *Service) compareHourly(ctx context.Context) error {
 	if err != nil || !ok {
 		return err
 	}
-	return errors.Join(s.endFrames(ctx), s.Compare(ctx))
+	return errors.Join(s.tellUsed(ctx), s.endFrames(ctx), s.Compare(ctx))
 }
 
 // Compare writes the sums of what was used into cells that differ, and publishes each difference.

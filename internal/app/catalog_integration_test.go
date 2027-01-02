@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -17,16 +18,20 @@ import (
 	"github.com/iRavenIO/huginn/internal/apitest"
 	"github.com/iRavenIO/huginn/internal/catalog"
 	"github.com/iRavenIO/huginn/internal/domain"
+	"github.com/iRavenIO/huginn/internal/ledger"
+	"github.com/iRavenIO/huginn/internal/ledger/ledgertest"
 	"github.com/iRavenIO/huginn/internal/store"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
+	"github.com/iRavenIO/odin/pkg/errs"
 	"github.com/iRavenIO/odin/pkg/httpx"
 	"github.com/iRavenIO/odin/pkg/migrate"
 	"github.com/iRavenIO/odin/pkg/queue"
 	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/sealer"
 	"github.com/iRavenIO/odin/pkg/testkit"
+	"github.com/iRavenIO/vor/tell"
 	"github.com/stretchr/testify/require"
 )
 
@@ -361,6 +366,33 @@ func TestSecret_NeverReturned(t *testing.T) {
 	require.NoError(t, f.Load(t.Context()))
 	_, ok = f.Current().Secret(id(other))
 	require.False(t, ok)
+}
+
+// A key of a provider changes only when the ledger can be told of it first.
+func TestProviderKey_ToldToTheLedger(t *testing.T) {
+	p := newPanel(t)
+	b := &ledgertest.Book{}
+	p.service.Ledger = ledger.Ledger{Teller: b, Installation: "tnt_one"}
+	prv := p.ok(201, "POST", "providers", provider("one"))
+	p.ok(200, "PATCH", "providers/"+id(prv), `{"version":1,"rpm":5}`)
+	b.Refuse = errs.New(tell.NotRecorded)
+	p.refused(tell.NotRecorded, "PATCH", "providers/"+id(prv), `{"version":2,"secret":"`+secret+`"}`)
+	p.refused(tell.NotRecorded, "DELETE", "providers/"+id(prv), "")
+	p.refused(tell.NotRecorded, "POST", "providers", provider("two"))
+	b.Refuse = nil
+	require.Equal(t, 2.0, p.ok(200, "GET", "providers/"+id(prv), "")["version"])
+	p.refused("version_conflict", "PATCH", "providers/"+id(prv), `{"version":1,"secret":"`+secret+`"}`)
+	p.ok(200, "PATCH", "providers/"+id(prv), `{"version":2,"secret":"`+secret+`"}`)
+	p.ok(204, "DELETE", "providers/"+id(prv), "")
+	var told []string
+	for _, a := range b.Acts() {
+		text, err := ledgertest.Text(a.Event)
+		require.NoError(t, err)
+		require.NotContains(t, text, secret)
+		require.Contains(t, text, id(prv))
+		told = append(told, regexp.MustCompile(`"change":"([a-z]+)"`).FindStringSubmatch(text)[1]+map[bool]string{true: " refused"}[a.Err != nil])
+	}
+	require.Equal(t, []string{"stored", "changed refused", "changed", "removed"}, told, "a change of something else is no change of the key")
 }
 
 func TestPublish_ReachesReaderWithin2s(t *testing.T) {

@@ -26,6 +26,7 @@ func TestSettings_MatchSpec(t *testing.T) {
 	add("huginn.files.max_open_uploads", "number", 100, n(1), n(10000))
 	add("huginn.files.max_total_mb", "number", 10240, n(1), n(10485760))
 	add("huginn.jobs.expire_days", "number", 7, n(1), n(30))
+	add("huginn.ledger.waiting", "number", 100000, n(1000), n(1000000))
 	add("huginn.jobs.max_result_mb", "number", 512, n(1), n(5120))
 	add("huginn.usage.keep_days", "number", 730, n(30), n(3650))
 	zone := want["huginn.meter.timezone"]

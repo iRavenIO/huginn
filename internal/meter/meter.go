@@ -12,6 +12,7 @@ import (
 	"github.com/iRavenIO/huginn/internal/alerts"
 	"github.com/iRavenIO/huginn/internal/catalog"
 	"github.com/iRavenIO/huginn/internal/domain"
+	"github.com/iRavenIO/huginn/internal/ledger"
 	"github.com/iRavenIO/huginn/internal/meterkeys"
 	"github.com/iRavenIO/odin/pkg/ch"
 	"github.com/iRavenIO/odin/pkg/clock"
@@ -44,6 +45,8 @@ type Service struct {
 	Tenant string
 	// Frames are those of the runs. Nil, in a test only, is none.
 	Frames *Frames
+	// Ledger is told of the frames of runs, and of what a run has used.
+	Ledger ledger.Ledger
 	// Database is where Huginn's tables are in the trace store. Without it nothing is read or written there.
 	Database string
 	// Zone is the zone of huginn.meter.timezone.

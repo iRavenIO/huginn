@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -151,7 +152,7 @@ func (s *Service) RecordBatch(ctx context.Context) error {
 	}
 	var taken []jetstream.Msg
 	var rows [][]any
-	var runs []string
+	var runs, full []string
 	for m := range batch.Messages() {
 		r, err := s.parse(m.Data())
 		if err != nil {
@@ -161,6 +162,9 @@ func (s *Service) RecordBatch(ctx context.Context) error {
 		taken, rows = append(taken, m), append(rows, r.values())
 		if r.Run != "" {
 			runs = append(runs, r.Run)
+			if r.RefusedBy == meterkeys.KindRun+":"+r.Run+":"+meterkeys.KindRun && !slices.Contains(full, r.Run) {
+				full = append(full, r.Run)
+			}
 		}
 	}
 	if err := s.insert(ctx, db, rows); err != nil {
@@ -178,6 +182,9 @@ func (s *Service) RecordBatch(ctx context.Context) error {
 	if s.Frames != nil {
 		if err := s.Frames.called(ctx, runs, s.Clock.Now()); err != nil && ctx.Err() == nil {
 			logx.Event(ctx, "meter.run_call_not_written", logx.ErrorKind("database"))
+		}
+		if err := s.tellReached(ctx, full); err != nil && ctx.Err() == nil {
+			logx.Event(ctx, "meter.run_not_told", logx.ErrorKind("database"))
 		}
 	}
 	return batch.Error()

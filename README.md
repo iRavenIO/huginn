@@ -17,7 +17,7 @@ make build        # go build ./..., then bin/huginn
 go run ./cmd/huginn version
 ```
 
-The `Dockerfile` makes the container: one program, no shell, the user 65532, a read-only file system without a volume. Its first lines show the command. `image_test.go` checks the file and that the program needs nothing of a system.
+The `Dockerfile` makes the container: one program, no shell, the user 65532, a read-only file system. Only `catalog` and `meter` need a volume, for [the ledger](#what-goes-into-the-ledger). Its first lines show the command. `image_test.go` checks the file and that the program needs nothing of a system.
 
 ## Run
 
@@ -78,6 +78,29 @@ The service that begins a run can fix what the run may use, and the run cannot c
 - `GET` on the same address tells the frame, what is spent and held, and the cost of each model. The user of the run may read it too.
 
 A run without a frame is bounded by the header `odin-run-ceiling`, as above, or not at all. Whoever wants no run without a frame gives its credential no `huginn.ceiling.run`.
+
+## What goes into the ledger
+
+[Vör](https://github.com/iRavenIO/vor) keeps sealed records of who did what. Where it is installed, Huginn tells it of the acts below. Where it is not, Huginn keeps nothing in its place.
+
+| Act | When | What it says | Who sends it |
+|---|---|---|---|
+| `frame.fixed` | before and after | the run, the key client that began it, the ceiling, the models | `meter` |
+| `frame.reached` | after, once for each run | the run and its ceiling, which refused a call | `meter` |
+| `run.used` | after, when a run has made no call for 24 hours | calls, tokens and credits, in all and by model; at most 64 models by name | `meter` |
+| `provider_key.changed` | before and after | the provider, and whether its key was stored, changed or removed | `catalog` |
+
+- No record holds a key or anything that a call said.
+- **An act that is told before it happens is refused when it cannot be recorded**: `503 act_not_recorded`. While Vör is away the records wait on the disk, up to `huginn.ledger.waiting` (100,000).
+- A first record without a second means that nobody knows how the act ended.
+- `frame.reached` and `run.used` are for runs with a frame. A run that goes on after its `run.used` gets another one with the new sums. The sums come from the trace store, so they wait while it is down.
+
+Each copy of `catalog` and `meter` is a sender of its own and needs:
+
+1. a folder of its own that outlives it and that the user 65532 can write: `ODIN_VOR_DIR`, or `/var/lib/odin/vor`;
+2. a key with the scope `vor.send` in a file: `ODIN_VOR_TOKEN_FILE`, or `/var/run/odin/vor.token`;
+3. `ODIN_VOR_URL`, when Vör is not reached at `ODIN_BASE_URL`;
+4. somebody who approves the sender `huginn` in Vör.
 
 ## A key that acts for a user
 

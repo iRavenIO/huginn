@@ -23,6 +23,7 @@ All the code of Huginn that other modules may not import.
 | `meterkeys/` | the meter's keys and scripts in the cache |
 | `choose/` | candidates and prices of a call |
 | `domain/` | types and rules without stores or HTTP |
+| `ledger/` | tells Vör, the ledger, of frames, usage and keys of providers |
 | `health/` | route health, the breaker and the split counters that the copies share |
 | `driver/` | the providers' protocols |
 | `xlate/` | translation between the doors and the drivers |

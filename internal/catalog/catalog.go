@@ -12,6 +12,7 @@ import (
 	"github.com/iRavenIO/huginn/internal/domain"
 	"github.com/iRavenIO/huginn/internal/driver"
 	"github.com/iRavenIO/huginn/internal/guards"
+	"github.com/iRavenIO/huginn/internal/ledger"
 	"github.com/iRavenIO/huginn/internal/store"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/clock"
@@ -60,6 +61,8 @@ type Service struct {
 	Queue   queue.Publisher
 	Publish *Publisher
 	Clock   clock.Clock
+	// Ledger is told of each key of a provider before and after it changes.
+	Ledger ledger.Ledger
 	// ModelSlugs is the setting huginn.names.model_slugs.
 	ModelSlugs func() bool
 	// AllowPrivate tells whether a provider may stand at a private address. Nil means that it may not.
